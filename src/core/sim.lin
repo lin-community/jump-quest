@@ -1,0 +1,460 @@
+//! Pure deterministic 60 Hz platformer simulation helpers.
+//! Reused identically for live gameplay, headless replay, and Ghost Replay shadow simulation.
+
+import anim
+import core.math
+
+pub fun BuildInitialState(seed: U64, lvl: LevelData) -> GameState {
+	let gems: List[Gem] = []
+	let pickups: List[Pickup] = []
+	let enemies: List[Enemy] = []
+	let objs = lvl.map.Objects()
+	var i: I64 = 0
+	for i < objs.Len() {
+		let o = objs[i]
+		if o.name == "gem" {
+			gems.Push(Gem{
+				x: o.x + 12.0
+				y: o.y + 12.0
+				baseY: o.y + 12.0
+				collected: false
+				phase: i as F64 * 0.65
+			})
+		} else if o.name == "blaster_pickup" {
+			pickups.Push(Pickup{
+				x: o.x + 12.0
+				y: o.y + 12.0
+				collected: false
+				phase: 0.0
+			})
+		} else if o.name == "hopper" {
+			enemies.Push(Enemy{
+				kind: .Hopper
+				x: o.x + 2.0
+				y: o.y + 6.0
+				vx: 46.0
+				vy: 0.0
+				w: 18.0
+				h: 16.0
+				minX: o.x - 48.0
+				maxX: o.x + 72.0
+				baseY: o.y + 6.0
+				hp: 2
+				alive: true
+				phase: i as F64 * 0.9
+				hitFlash: 0
+			})
+		} else if o.name == "hover_bot" {
+			enemies.Push(Enemy{
+				kind: .HoverBot
+				x: o.x + 2.0
+				y: o.y + 2.0
+				vx: 38.0
+				vy: 0.0
+				w: 20.0
+				h: 16.0
+				minX: o.x - 60.0
+				maxX: o.x + 60.0
+				baseY: o.y + 2.0
+				hp: 2
+				alive: true
+				phase: i as F64 * 1.1
+				hitFlash: 0
+			})
+		}
+		i += 1
+	}
+
+	let projectiles = List[Projectile].WithCapacity(MAX_PROJECTILES)
+	i = 0
+	for i < MAX_PROJECTILES {
+		projectiles.Push(Projectile{
+			x: 0.0
+			y: 0.0
+			vx: 0.0
+			vy: 0.0
+			radius: 4.0
+			fromPlayer: true
+			ttl: 0
+			active: false
+		})
+		i += 1
+	}
+	let particles = List[Particle].WithCapacity(MAX_PARTICLES)
+	i = 0
+	for i < MAX_PARTICLES {
+		particles.Push(Particle{
+			x: 0.0
+			y: 0.0
+			vx: 0.0
+			vy: 0.0
+			life: 0
+			maxLife: 1
+			color: COL_HERO_WHITE
+			size: 2
+			active: false
+		})
+		i += 1
+	}
+
+	let player = Player{
+		x: lvl.spawnX
+		y: lvl.spawnY
+		vx: 0.0
+		vy: 0.0
+		w: PLAYER_W
+		h: PLAYER_H
+		facing: 1
+		onGround: false
+		coyoteTimer: 0
+		jumpBufferTimer: 0
+		dropThroughTimer: 0
+		hp: PLAYER_MAX_HP
+		maxHp: PLAYER_MAX_HP
+		invulnTimer: 0
+		hasBlaster: false
+		fireCooldown: 0
+		shootPoseTimer: 0
+		animState: .Idle
+		animFrame: 0.0
+		squashX: 1.0
+		squashY: 1.0
+		runPhase: 0.0
+		respawnX: lvl.spawnX
+		respawnY: lvl.spawnY
+	}
+
+	let boss = Boss{
+		active: false
+		defeated: false
+		x: lvl.bossSpawnX - 120.0
+		y: lvl.bossSpawnY - 10.0
+		baseX: lvl.bossSpawnX - 120.0
+		baseY: lvl.bossSpawnY - 10.0
+		w: 44.0
+		h: 44.0
+		hp: BOSS_MAX_HP
+		maxHp: BOSS_MAX_HP
+		phase: 0.0
+		attackTimer: 75
+		hitFlash: 0
+		telegraphTimer: 0
+	}
+
+	GameState{
+		frameIndex: 0
+		rng: SplitMix64.New(seed)
+		player: player
+		camX: 0.0
+		camY: 40.0
+		score: 0
+		gemsCollected: 0
+		totalGems: gems.Len()
+		gems: gems
+		pickups: pickups
+		enemies: enemies
+		projectiles: projectiles
+		particles: particles
+		particleCursor: 0
+		boss: boss
+		beaconX: lvl.beaconX
+		beaconY: lvl.beaconY
+		victory: false
+		prevJumpHeld: false
+		prevFireHeld: false
+		prevGhostHeld: false
+		prevMuteHeld: false
+		prevPauseHeld: false
+		shakeTimer: 0
+		bannerTimer: 0
+		lastSfxCount: 0
+	}
+}
+
+fun SpawnParticle(var st: GameState, x: F64, y: F64, vx: F64, vy: F64, life: I64, color: U32, size: I64) {
+	let idx = st.particleCursor
+	st.particles[idx] = Particle{
+		x: x
+		y: y
+		vx: vx
+		vy: vy
+		life: life
+		maxLife: life
+		color: color
+		size: size
+		active: true
+	}
+	st.particleCursor = (idx + 1) % MAX_PARTICLES
+}
+
+fun SpawnBurst(var st: GameState, x: F64, y: F64, count: I64, color: U32) {
+	var i: I64 = 0
+	for i < count {
+		let vx = st.rng.RangeF64(-85.0, 85.0)
+		let vy = st.rng.RangeF64(-120.0, 30.0)
+		let sz = if i % 2 == 0 { 3 } else { 2 }
+		SpawnParticle(var st, x, y, vx, vy, 18 + i % 10, color, sz)
+		i += 1
+	}
+}
+
+fun SpawnProjectile(var st: GameState, x: F64, y: F64, vx: F64, vy: F64, radius: F64, fromPlayer: Bool) {
+	var i: I64 = 0
+	for i < st.projectiles.Len() {
+		if !st.projectiles[i].active {
+			st.projectiles[i] = Projectile{
+				x: x
+				y: y
+				vx: vx
+				vy: vy
+				radius: radius
+				fromPlayer: fromPlayer
+				ttl: 120
+				active: true
+			}
+			return
+		}
+		i += 1
+	}
+}
+
+fun RectsOverlap(ax: F64, ay: F64, aw: F64, ah: F64, bx: F64, by: F64, bw: F64, bh: F64) -> Bool {
+	ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by
+}
+
+pub fun StepSimulation(
+	var st: GameState,
+	lvl: LevelData,
+	left: Bool,
+	right: Bool,
+	jumpHeld: Bool,
+	downHeld: Bool,
+	fireHeld: Bool,
+	var sfxEvents: List[I64]
+) {
+	let dt = FIXED_DT_SEC
+	let jumpPressed = jumpHeld && !st.prevJumpHeld
+	let jumpReleased = !jumpHeld && st.prevJumpHeld
+	let firePressed = fireHeld && !st.prevFireHeld
+	st.prevJumpHeld = jumpHeld
+	st.prevFireHeld = fireHeld
+
+	if st.shakeTimer > 0 {
+		st.shakeTimer -= 1
+	}
+	if st.player.invulnTimer > 0 {
+		st.player.invulnTimer -= 1
+	}
+	if st.player.fireCooldown > 0 {
+		st.player.fireCooldown -= 1
+	}
+	if st.player.shootPoseTimer > 0 {
+		st.player.shootPoseTimer -= 1
+	}
+	if st.player.dropThroughTimer > 0 {
+		st.player.dropThroughTimer -= 1
+	}
+
+	// Horizontal movement
+	var moveDir = 0.0
+	if left {
+		moveDir -= 1.0
+	}
+	if right {
+		moveDir += 1.0
+	}
+	if moveDir < 0.0 {
+		st.player.facing = -1
+	} else if moveDir > 0.0 {
+		st.player.facing = 1
+	}
+	if moveDir != 0.0 {
+		let accel = if st.player.onGround {
+			GROUND_ACCEL
+		} else {
+			AIR_ACCEL
+		}
+		st.player.vx = ClampF64(st.player.vx + moveDir * accel * dt, -MOVE_SPEED, MOVE_SPEED)
+		st.player.runPhase += dt * 7.5
+	} else {
+		let decel = if st.player.onGround {
+			GROUND_FRICTION
+		} else {
+			AIR_DRAG
+		}
+		let step = decel * dt
+		if AbsF64(st.player.vx) <= step {
+			st.player.vx = 0.0
+		} else if st.player.vx > 0.0 {
+			st.player.vx -= step
+		} else {
+			st.player.vx += step
+		}
+	}
+
+	// Coyote time & jump buffer
+	if st.player.onGround {
+		st.player.coyoteTimer = COYOTE_FRAMES
+	} else if st.player.coyoteTimer > 0 {
+		st.player.coyoteTimer -= 1
+	}
+	if jumpPressed {
+		if downHeld && st.player.onGround {
+			st.player.dropThroughTimer = DROP_THROUGH_FRAMES
+			st.player.onGround = false
+			st.player.y += 2.0
+		} else {
+			st.player.jumpBufferTimer = JUMP_BUFFER_FRAMES
+		}
+	} else if st.player.jumpBufferTimer > 0 {
+		st.player.jumpBufferTimer -= 1
+	}
+
+	if st.player.jumpBufferTimer > 0 && st.player.coyoteTimer > 0 {
+		st.player.vy = JUMP_VELOCITY
+		st.player.onGround = false
+		st.player.coyoteTimer = 0
+		st.player.jumpBufferTimer = 0
+		st.player.squashX = 0.78
+		st.player.squashY = 1.24
+		SpawnBurst(var st, st.player.x + 7.0, st.player.y + st.player.h, 4, COL_STAR)
+		sfxEvents.Push(1)
+	}
+	if jumpReleased && st.player.vy < -60.0 {
+		st.player.vy = st.player.vy * JUMP_CUT_MULT
+	}
+
+	// Blaster firing
+	if (firePressed || fireHeld) && st.player.hasBlaster && st.player.fireCooldown == 0 {
+		let dir = if st.player.facing >= 0 { 1.0 } else { -1.0 }
+		let bx = st.player.x + (if dir > 0.0 { st.player.w + 4.0 } else { -4.0 })
+		let by = st.player.y + 9.0
+		SpawnProjectile(var st, bx, by, dir * PLAYER_PROJ_SPEED, 0.0, 4.0, true)
+		st.player.fireCooldown = BLASTER_COOLDOWN
+		st.player.shootPoseTimer = 10
+		SpawnParticle(var st, bx, by, dir * 40.0, -15.0, 8, COL_BOLT_CYAN, 3)
+		sfxEvents.Push(5)
+	}
+
+	// Gravity & solid/one-way tile resolution
+	st.player.vy = ClampF64(st.player.vy + GRAVITY * dt, -600.0, MAX_FALL_SPEED)
+	let ts = TILE_SIZE as F64
+
+	st.player.x += st.player.vx * dt
+	let minBound = if st.boss.active && !st.boss.defeated {
+		BOSS_ARENA_MIN_X
+	} else {
+		24.0
+	}
+	if st.player.x < minBound {
+		st.player.x = minBound
+		st.player.vx = 0.0
+	}
+	if st.player.x + st.player.w > WORLD_W - 24.0 {
+		st.player.x = WORLD_W - 24.0 - st.player.w
+		st.player.vx = 0.0
+	}
+	let ty0 = math.Floor((st.player.y + 1.0) / ts) as I64
+	let ty1 = math.Floor((st.player.y + st.player.h - 1.0) / ts) as I64
+	if st.player.vx > 0.0 {
+		let tx = math.Floor((st.player.x + st.player.w) / ts) as I64
+		var ty = ty0
+		for ty <= ty1 {
+			if IsSolidTile(lvl, tx, ty) {
+				st.player.x = tx as F64 * ts - st.player.w
+				st.player.vx = 0.0
+				break
+			}
+			ty += 1
+		}
+	} else if st.player.vx < 0.0 {
+		let tx = math.Floor(st.player.x / ts) as I64
+		var ty = ty0
+		for ty <= ty1 {
+			if IsSolidTile(lvl, tx, ty) {
+				st.player.x = (tx + 1) as F64 * ts
+				st.player.vx = 0.0
+				break
+			}
+			ty += 1
+		}
+	}
+
+	let prevBottom = st.player.y + st.player.h
+	let wasOnGround = st.player.onGround
+	st.player.onGround = false
+	st.player.y += st.player.vy * dt
+	let tx0 = math.Floor((st.player.x + 1.0) / ts) as I64
+	let tx1 = math.Floor((st.player.x + st.player.w - 1.0) / ts) as I64
+	if st.player.vy >= 0.0 {
+		let ty = math.Floor((st.player.y + st.player.h) / ts) as I64
+		let platTop = ty as F64 * ts
+		var landed = false
+		var tx = tx0
+		for tx <= tx1 {
+			if IsSolidTile(lvl, tx, ty) {
+				landed = true
+				break
+			}
+			if st.player.dropThroughTimer == 0 && IsOneWayTile(lvl, tx, ty) && prevBottom <= platTop + 3.0 {
+				landed = true
+				break
+			}
+			tx += 1
+		}
+		if landed {
+			st.player.y = platTop - st.player.h
+			st.player.vy = 0.0
+			st.player.onGround = true
+			if !wasOnGround {
+				st.player.squashX = 1.20
+				st.player.squashY = 0.82
+				sfxEvents.Push(2)
+			}
+		}
+	} else {
+		let ty = math.Floor(st.player.y / ts) as I64
+		var tx = tx0
+		for tx <= tx1 {
+			if IsSolidTile(lvl, tx, ty) {
+				st.player.y = (ty + 1) as F64 * ts
+				st.player.vy = 0.0
+				break
+			}
+			tx += 1
+		}
+	}
+
+	if st.player.y > WORLD_H + 24.0 {
+		st.player.x = st.player.respawnX
+		st.player.y = st.player.respawnY
+		st.player.vx = 0.0
+		st.player.vy = 0.0
+		if st.player.hp > 1 {
+			st.player.hp -= 1
+		}
+		st.player.invulnTimer = INVULN_FRAMES
+		st.shakeTimer = 8
+		sfxEvents.Push(6)
+	}
+
+	// Character anim state machine & squash/stretch ease
+	st.player.squashX = st.player.squashX + (1.0 - st.player.squashX) * anim.ApplyEasing(.CubicOut, 0.25)
+	st.player.squashY = st.player.squashY + (1.0 - st.player.squashY) * anim.ApplyEasing(.CubicOut, 0.25)
+	if st.victory {
+		st.player.animState = .Victory
+	} else if st.player.invulnTimer > INVULN_FRAMES - 12 {
+		st.player.animState = .Hurt
+	} else if st.player.shootPoseTimer > 0 {
+		st.player.animState = .Shoot
+	} else if !st.player.onGround {
+		st.player.animState = if st.player.vy < 0.0 { .Jump } else { .Fall }
+	} else if AbsF64(st.player.vx) > 8.0 {
+		st.player.animState = .Run
+	} else {
+		st.player.animState = .Idle
+	}
+	st.player.animFrame += dt * 10.0
+
+	StepEntitiesAndBoss(var st, lvl, prevBottom, dt, ts, var sfxEvents)
+}

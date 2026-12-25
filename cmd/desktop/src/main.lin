@@ -1,0 +1,146 @@
+//! Native zero-SDL desktop runner for `jump-quest` using `window@0.1.0`.
+//! Depends on `jump_quest = { path = "../.." }` to drive the full pure-Lin engine.
+
+import input
+import jump_quest
+import jump_quest.core
+import std.time
+import window
+
+pub const DEFAULT_W: I32 = 640 as I32
+pub const DEFAULT_H: I32 = 360 as I32
+
+pub fun MapKeyCode(code: window.KeyCode) -> ?I32 {
+	match code {
+		.A => .Some(input.KEY_A)
+		.D => .Some(input.KEY_D)
+		.W => .Some(input.KEY_W)
+		.S => .Some(input.KEY_S)
+		.Left => .Some(input.KEY_LEFT)
+		.Right => .Some(input.KEY_RIGHT)
+		.Up => .Some(input.KEY_UP)
+		.Down => .Some(input.KEY_DOWN)
+		.Space => .Some(input.KEY_SPACE)
+		.J => .Some(core.ACT_KEY_FIRE)
+		.Z => .Some(input.KEY_Z)
+		.X => .Some(input.KEY_X)
+		.F => .Some(input.KEY_F)
+		.G => .Some(core.ACT_KEY_GHOST)
+		.M => .Some(core.ACT_KEY_MUTE)
+		.P => .Some(core.ACT_KEY_PAUSE)
+		.Escape => .Some(input.KEY_ESCAPE)
+		_ => .None
+	}
+}
+
+pub fun PumpWindowEvents(var win: window.Window, var eng: core.GameEngine) -> Bool ! String {
+	let events = match win.PollEvents() {
+		.Ok(evs) => evs
+		.Err(e) => return .Err("poll events failed: " + e.ToString())
+	}
+	var shouldQuit = false
+	var i: I64 = 0
+	for i < events.Len() {
+		match events[i] {
+			.CloseRequested => {
+				shouldQuit = true
+			}
+			.KeyDown{ key; repeat } => {
+				if !repeat {
+					match MapKeyCode(key) {
+						.Some(k) => {
+							if k == input.KEY_ESCAPE {
+								shouldQuit = true
+							} else {
+								eng.FeedInput(.KeyDown(k))
+							}
+						}
+						.None => {}
+					}
+				}
+			}
+			.KeyUp{ key } => {
+				match MapKeyCode(key) {
+					.Some(k) => eng.FeedInput(.KeyUp(k))
+					.None => {}
+				}
+			}
+			_ => {}
+		}
+		i += 1
+	}
+	.Ok(shouldQuit)
+}
+
+pub fun Main() -> I64 {
+	let cfg = window.WindowConfig{
+		title: "JumpQuest (Lin 0.21.3)"
+		width: 960 as I32
+		height: 540 as I32
+		resizable: true
+		visible: true
+		vsync: true
+		highDpi: true
+	}
+	var win = match window.Window.Open(cfg) {
+		.Ok(w) => w
+		.Err(e) => {
+			Println("[fallback] window open failed (use headless mode in CI): " + e.ToString())
+			return 0
+		}
+	}
+	defer {
+		win.Close()
+	}
+
+	var eng = match core.GameEngine.New(core.DEMO_SEED, jump_quest.LEVEL_CITADEL_JSON, jump_quest.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			Println("engine init failed: " + e)
+			return 1
+		}
+	}
+	match core.BuildDemo600Replay(core.DEMO_SEED) {
+		.Ok(bytes) => {
+			match eng.AttachGhostReplay(bytes.AsSlice()) {
+				.Ok(_) => eng.PreAdvanceGhost(36)
+				.Err(_) => {}
+			}
+		}
+		.Err(_) => {}
+	}
+
+	let stepNs: I64 = 16_666_667
+	var lastNs = time.NowNanos()
+	var accNs: I64 = 0
+	var running = true
+	for running {
+		let nowNs = time.NowNanos()
+		var dtNs = nowNs - lastNs
+		lastNs = nowNs
+		if dtNs > 100_000_000 {
+			dtNs = 100_000_000
+		}
+		accNs += dtNs
+
+		match PumpWindowEvents(var win, var eng) {
+			.Ok(quit) => {
+				if quit {
+					running = false
+				}
+			}
+			.Err(e) => {
+				Println("event error: " + e)
+				return 1
+			}
+		}
+		for accNs >= stepNs {
+			eng.Step()
+			accNs -= stepNs
+		}
+		eng.RenderDefault()
+		let px = eng.Pixels()
+		_ = win.PresentRgbaU32(px.AsSlice(), DEFAULT_W, DEFAULT_H)
+	}
+	0
+}

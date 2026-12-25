@@ -1,0 +1,76 @@
+//! Headless desktop runner tests using `window.Window.OpenMock` (zero display server required).
+
+@file:When(BuildTarget.IS_TEST)
+
+import input
+import jump_quest
+import jump_quest.core
+import std.testing
+import window
+
+@Test
+fun TestMockWindowAndEnginePresent(t: ^testing.Test) {
+	let cfg = window.WindowConfig{
+		title: "JumpQuest Mock"
+		width: DEFAULT_W
+		height: DEFAULT_H
+		resizable: false
+		visible: false
+	}
+	var win = match window.Window.OpenMock(cfg) {
+		.Ok(w) => w
+		.Err(e) => {
+			t.Fail("OpenMock failed: " + e.ToString())
+			return
+		}
+	}
+	defer {
+		win.Close()
+	}
+
+	var eng = match core.GameEngine.New(core.DEMO_SEED, jump_quest.LEVEL_CITADEL_JSON, jump_quest.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("GameEngine.New failed: " + e)
+			return
+		}
+	}
+	let quit = match PumpWindowEvents(var win, var eng) {
+		.Ok(q) => q
+		.Err(e) => {
+			t.Fail("PumpWindowEvents failed: " + e)
+			return
+		}
+	}
+	t.Assert(!quit, "empty queue does not quit")
+	eng.Step()
+	eng.RenderDefault()
+	let px = eng.Pixels()
+	match win.PresentRgbaU32(px.AsSlice(), DEFAULT_W, DEFAULT_H) {
+		.Ok(_) => {}
+		.Err(e) => t.Fail("PresentRgbaU32 failed: " + e.ToString())
+	}
+	win.Close()
+	win.Close()
+	t.Assert(win.IsClosed(), "close is idempotent")
+}
+
+@Test
+fun TestKeyMappings(t: ^testing.Test) {
+	match MapKeyCode(.Space) {
+		.Some(k) => t.Equal(k, input.KEY_SPACE)
+		.None => t.Fail("expected Space mapped")
+	}
+	match MapKeyCode(.J) {
+		.Some(k) => t.Equal(k, core.ACT_KEY_FIRE)
+		.None => t.Fail("expected J mapped")
+	}
+	match MapKeyCode(.G) {
+		.Some(k) => t.Equal(k, core.ACT_KEY_GHOST)
+		.None => t.Fail("expected G mapped")
+	}
+	match MapKeyCode(.Escape) {
+		.Some(k) => t.Equal(k, input.KEY_ESCAPE)
+		.None => t.Fail("expected Escape mapped")
+	}
+}

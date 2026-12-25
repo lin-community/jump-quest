@@ -1,0 +1,399 @@
+//! Comprehensive pure-core unit & determinism tests for JumpQuest.
+
+@file:When(BuildTarget.IS_TEST)
+
+import gui
+import replay
+import src
+import src.core
+import std.testing
+
+@Test
+fun TestLevelParseAndEntities(t: ^testing.Test) {
+	let eng = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine init failed: " + e)
+			return
+		}
+	}
+	t.Equal(eng.level.map.width, 120)
+	t.Equal(eng.level.map.height, 18)
+	t.Assert(eng.level.solidLayer >= 0, "solid layer present")
+	t.Assert(eng.level.onewayLayer >= 0, "oneway layer present")
+	t.Assert(eng.state.totalGems >= 20, "expected >= 20 collectible gems")
+	t.Assert(eng.state.pickups.Len() >= 1, "expected prism blaster pickup")
+	t.Assert(eng.state.enemies.Len() >= 4, "expected patrol bots")
+}
+
+@Test
+fun TestCoyoteTimeJumpBufferAndVariableHeight(t: ^testing.Test) {
+	var eng = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine init failed: " + e)
+			return
+		}
+	}
+	// Settle player on ground
+	var i: I64 = 0
+	for i < 20 {
+		eng.Step()
+		i += 1
+	}
+	t.Assert(eng.state.player.onGround, "player settled on ground")
+	t.Equal(eng.state.player.coyoteTimer, core.COYOTE_FRAMES)
+
+	// Short hop (release jump after 3 frames)
+	let startY = eng.state.player.y
+	var shortMinY = startY
+	var evs: List[I64] = []
+	core.StepSimulation(var eng.state, eng.level, false, false, true, false, false, var evs)
+	core.StepSimulation(var eng.state, eng.level, false, false, true, false, false, var evs)
+	core.StepSimulation(var eng.state, eng.level, false, false, false, false, false, var evs)
+	i = 0
+	for i < 30 {
+		core.StepSimulation(var eng.state, eng.level, false, false, false, false, false, var evs)
+		if eng.state.player.y < shortMinY {
+			shortMinY = eng.state.player.y
+		}
+		i += 1
+	}
+
+	// Full jump (hold jump for 25 frames)
+	var eng2 = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine2 init failed: " + e)
+			return
+		}
+	}
+	i = 0
+	for i < 20 {
+		eng2.Step()
+		i += 1
+	}
+	var fullMinY = eng2.state.player.y
+	i = 0
+	for i < 33 {
+		let hold = i < 25
+		core.StepSimulation(var eng2.state, eng2.level, false, false, hold, false, false, var evs)
+		if eng2.state.player.y < fullMinY {
+			fullMinY = eng2.state.player.y
+		}
+		i += 1
+	}
+	t.Assert(fullMinY < shortMinY - 12.0, "full jump must reach significantly higher than short hop")
+
+	// Coyote jump: airborne with coyoteTimer > 0 still allows jump!
+	var eng3 = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine3 init failed: " + e)
+			return
+		}
+	}
+	eng3.state.player.onGround = false
+	eng3.state.player.coyoteTimer = 4
+	eng3.state.player.vy = 20.0
+	var cEvs: List[I64] = []
+	core.StepSimulation(var eng3.state, eng3.level, false, false, true, false, false, var cEvs)
+	t.Assert(eng3.state.player.vy < -200.0, "coyote jump must launch upward")
+
+	// Jump Buffer: press jump 3 frames before landing -> auto-jump on landing frame!
+	var eng4 = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine4 init failed: " + e)
+			return
+		}
+	}
+	i = 0
+	for i < 20 {
+		eng4.Step()
+		i += 1
+	}
+	let groundY = eng4.state.player.y
+	// Position above ground at vy = 180 px/s so landing occurs on frame index 2 (3rd step after press)
+	eng4.state.player.y = groundY - 10.0
+	eng4.state.player.vy = 180.0
+	eng4.state.player.onGround = false
+	eng4.state.player.coyoteTimer = 0
+	eng4.state.player.jumpBufferTimer = 0
+	eng4.state.prevJumpHeld = false
+
+	var jbEvs: List[I64] = []
+	// Press jump while airborne (3 frames before landing)
+	core.StepSimulation(var eng4.state, eng4.level, false, false, true, false, false, var jbEvs)
+	t.Assert(!eng4.state.player.onGround, "still airborne on jump-buffer press frame")
+	t.Equal(eng4.state.player.jumpBufferTimer, core.JUMP_BUFFER_FRAMES)
+	// Release jump next frame; keep descending without holding jump
+	var autoJumped = false
+	var jumpFrame: I64 = -1
+	var landedFrame: I64 = -1
+	var stepIdx: I64 = 1
+	for stepIdx <= 6 {
+		jbEvs.Clear()
+		core.StepSimulation(var eng4.state, eng4.level, false, false, false, false, false, var jbEvs)
+		if eng4.state.player.onGround && landedFrame < 0 {
+			landedFrame = stepIdx
+		}
+		if eng4.state.player.vy < -100.0 && jbEvs.Len() > 0 && jbEvs[0] == 1 {
+			autoJumped = true
+			jumpFrame = stepIdx
+			break
+		}
+		stepIdx += 1
+	}
+	t.Assert(landedFrame == 2 || landedFrame == 3, "player landed ~3 frames after jump press")
+	t.Assert(autoJumped, "buffered jump must auto-launch on landing without holding jump")
+	t.Equal(jumpFrame, landedFrame + 1)
+	t.Equal(eng4.state.player.jumpBufferTimer, 0)
+	t.Assert(!eng4.state.player.onGround, "player is airborne after buffered auto-jump")
+}
+
+@Test
+fun TestOneWayPlatformPassThroughAndLand(t: ^testing.Test) {
+	var eng = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine init failed: " + e)
+			return
+		}
+	}
+	// One-way wood plank at tiles x=6..9, y=11 (world y=264)
+	eng.state.player.x = 7.0 * 24.0
+	eng.state.player.y = 264.0 - core.PLAYER_H - 12.0
+	eng.state.player.vy = 40.0
+	eng.state.player.onGround = false
+	var evs: List[I64] = []
+	var landed = false
+	var i: I64 = 0
+	for i < 20 {
+		core.StepSimulation(var eng.state, eng.level, false, false, false, false, false, var evs)
+		if eng.state.player.onGround && eng.state.player.y <= 264.0 - core.PLAYER_H + 1.0 {
+			landed = true
+			break
+		}
+		i += 1
+	}
+	t.Assert(landed, "player should land on top of one-way platform")
+
+	// Jump UP through the same platform from underneath
+	eng.state.player.y = 276.0
+	eng.state.player.vy = -260.0
+	eng.state.player.onGround = false
+	i = 0
+	for i < 8 {
+		core.StepSimulation(var eng.state, eng.level, false, false, true, false, false, var evs)
+		i += 1
+	}
+	t.Assert(eng.state.player.y < 260.0, "player should pass upward through one-way platform")
+}
+
+@Test
+fun TestDeterminism600FramesBitExact(t: ^testing.Test) {
+	let lrep = match core.BuildDemo600Replay(core.DEMO_SEED) {
+		.Ok(b) => b
+		.Err(e) => {
+			t.Fail("BuildDemo600Replay failed: " + e)
+			return
+		}
+	}
+	let p1 = match replay.ReplayPlayer.FromBytes(lrep.AsSlice()) {
+		.Ok(p) => p
+		.Err(e) => {
+			t.Fail("player1 decode failed: " + e.ToString())
+			return
+		}
+	}
+	let p2 = match replay.ReplayPlayer.FromBytes(lrep.AsSlice()) {
+		.Ok(p) => p
+		.Err(e) => {
+			t.Fail("player2 decode failed: " + e.ToString())
+			return
+		}
+	}
+	var e1 = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine1 init failed: " + e)
+			return
+		}
+	}
+	var e2 = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine2 init failed: " + e)
+			return
+		}
+	}
+
+	var f: I64 = 0
+	for f < core.DEMO_FRAMES {
+		_ = p1.StepAndFeed(e1.inputState)
+		_ = p2.StepAndFeed(e2.inputState)
+		e1.Step()
+		e2.Step()
+		if e1.StateHash() != e2.StateHash() {
+			t.Fail("determinism mismatch at frame " + f.ToString())
+			return
+		}
+		f += 1
+	}
+	t.Equal(e1.state.frameIndex, core.DEMO_FRAMES)
+	t.Assert(e1.state.player.x > 250.0, "demo runner advanced across level")
+	t.Assert(e1.state.score > 0, "demo runner collected gems/powerup")
+}
+
+@Test
+fun TestGhostReplayBossArenaAndVisualAssertions(t: ^testing.Test) {
+	let lrep = match core.BuildDemo600Replay(core.DEMO_SEED) {
+		.Ok(b) => b
+		.Err(e) => {
+			t.Fail("replay failed: " + e)
+			return
+		}
+	}
+	var eng = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine init failed: " + e)
+			return
+		}
+	}
+	match eng.AttachGhostReplay(lrep.AsSlice()) {
+		.Ok(_) => {}
+		.Err(e) => {
+			t.Fail("attach ghost failed: " + e)
+			return
+		}
+	}
+	eng.PreAdvanceGhost(35)
+	var i: I64 = 0
+	for i < 25 {
+		eng.Step()
+		i += 1
+	}
+	let tel = eng.Telemetry()
+	t.Assert(tel.ghostActive, "ghost replay should be active")
+	t.Equal(tel.ghostFrame, 60)
+	t.Assert(eng.lastAudio.Len() == core.AUDIO_FRAMES_PER_TICK * core.AUDIO_CHANNELS, "audio PCM frame length exact")
+
+	// Verify non-blank render and audio energy
+	eng.Render(gui.GuiInput.New())
+	let px = eng.Pixels()
+	t.Equal(px.Len(), core.VIEW_W * core.VIEW_H)
+	var nonSkyCount: I64 = 0
+	i = 0
+	for i < px.Len() {
+		if px[i] != core.COL_SKY_TOP {
+			nonSkyCount += 1
+		}
+		i += 1
+	}
+	t.Assert(nonSkyCount > 100000, "rendered frame must contain sky/parallax/tiles/HUD")
+
+	// Warp into boss arena and confirm boss fires & takes blaster hits
+	eng.WarpToBossArena()
+	t.Assert(eng.state.boss.active, "boss arena activated")
+	eng.state.boss.attackTimer = 1
+	eng.Step()
+	let afterTel = eng.Telemetry()
+	t.Assert(afterTel.activeProjectiles >= 3, "boss fires 3-way plasma spread")
+}
+
+@Test
+fun TestMalformedAndTruncatedReplayRejected(t: ^testing.Test) {
+	let valid = match core.BuildDemo600Replay(core.DEMO_SEED) {
+		.Ok(b) => b
+		.Err(e) => {
+			t.Fail("BuildDemo600Replay failed: " + e)
+			return
+		}
+	}
+	let n = valid.Len()
+	t.Assert(n > 64, "valid replay should exceed header + trailer size")
+
+	// 1. Empty buffer
+	let empty: List[U8] = []
+	match replay.ReplayPlayer.FromBytes(empty.AsSlice()) {
+		.Ok(_) => t.Fail("empty buffer must be rejected")
+		.Err(e) => t.Assert(e.kind == .Truncated, "expected Truncated for empty buffer, got " + e.ToString())
+	}
+
+	// 2. Bad magic bytes ("NOPE")
+	let badMagic = List[U8].WithCapacity(n)
+	badMagic.AppendSlice(valid.AsSlice())
+	badMagic[0] = 0x4Eu8
+	badMagic[1] = 0x4Fu8
+	badMagic[2] = 0x50u8
+	badMagic[3] = 0x45u8
+	match replay.ReplayPlayer.FromBytes(badMagic.AsSlice()) {
+		.Ok(_) => t.Fail("bad magic must be rejected")
+		.Err(e) => t.Assert(e.kind == .BadMagic, "expected BadMagic, got " + e.ToString())
+	}
+
+	// 3. Unsupported version (99)
+	let badVer = List[U8].WithCapacity(n)
+	badVer.AppendSlice(valid.AsSlice())
+	badVer[4] = 99u8
+	badVer[5] = 0u8
+	match replay.ReplayPlayer.FromBytes(badVer.AsSlice()) {
+		.Ok(_) => t.Fail("unsupported version must be rejected")
+		.Err(e) => t.Assert(e.kind == .BadVersion, "expected BadVersion, got " + e.ToString())
+	}
+
+	// 4. Truncated header (10 bytes)
+	match replay.ReplayPlayer.FromBytes(valid.AsSlice()[0..10]) {
+		.Ok(_) => t.Fail("truncated header must be rejected")
+		.Err(e) => t.Assert(e.kind == .Truncated, "expected Truncated for 10-byte header, got " + e.ToString())
+	}
+
+	// 5. Truncated mid-stream (half of valid replay)
+	match replay.ReplayPlayer.FromBytes(valid.AsSlice()[0..n / 2]) {
+		.Ok(_) => t.Fail("truncated mid-stream replay must be rejected")
+		.Err(_) => {}
+	}
+
+	// 6. Truncated CRC trailer (missing final byte)
+	match replay.ReplayPlayer.FromBytes(valid.AsSlice()[0..n - 1]) {
+		.Ok(_) => t.Fail("replay missing CRC byte must be rejected")
+		.Err(_) => {}
+	}
+
+	// 7. Corrupted payload byte (CRC mismatch)
+	let flipped = List[U8].WithCapacity(n)
+	flipped.AppendSlice(valid.AsSlice())
+	let mid = n / 2
+	flipped[mid] = flipped[mid] ^ 0xFFu8
+	match replay.ReplayPlayer.FromBytes(flipped.AsSlice()) {
+		.Ok(_) => t.Fail("corrupted payload byte must fail CRC")
+		.Err(e) => t.Assert(e.kind == .BadCrc, "expected BadCrc, got " + e.ToString())
+	}
+
+	// 8. Trailing garbage byte appended
+	let trailing = List[U8].WithCapacity(n + 1)
+	trailing.AppendSlice(valid.AsSlice())
+	trailing.Push(0xAAu8)
+	match replay.ReplayPlayer.FromBytes(trailing.AsSlice()) {
+		.Ok(_) => t.Fail("trailing garbage must be rejected")
+		.Err(_) => {}
+	}
+
+	// 9. AttachGhostReplay rejects malformed bytes without enabling ghost
+	var eng = match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(e) => {
+			t.Fail("engine init failed: " + e)
+			return
+		}
+	}
+	eng.settings.showGhost = false
+	match eng.AttachGhostReplay(flipped.AsSlice()) {
+		.Ok(_) => t.Fail("AttachGhostReplay must reject corrupted replay")
+		.Err(_) => {}
+	}
+	t.Assert(!eng.settings.showGhost, "failed AttachGhostReplay must leave showGhost unchanged")
+	t.Assert(eng.textRenderer.fonts.Len() == 1, "HudTextRenderer caches fonts list")
+}

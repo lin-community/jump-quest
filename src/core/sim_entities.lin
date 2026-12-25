@@ -1,0 +1,314 @@
+//! Entity updates (gems, pickups, enemies, Aegis Core mini-boss, projectiles, particles)
+//! and deterministic 600-frame demo replay builder.
+
+import core.math
+import replay
+
+fun StepEntitiesAndBoss(
+	var st: GameState,
+	lvl: LevelData,
+	prevBottom: F64,
+	dt: F64,
+	ts: F64,
+	var sfxEvents: List[I64]
+) {
+	var i: I64 = 0
+	for i < st.gems.Len() {
+		if !st.gems[i].collected {
+			st.gems[i].phase += dt * 4.2
+			st.gems[i].y = st.gems[i].baseY + math.Sin(st.gems[i].phase) * 3.0
+			if RectsOverlap(
+					st.player.x,
+					st.player.y,
+					st.player.w,
+					st.player.h,
+					st.gems[i].x - 7.0,
+					st.gems[i].y - 7.0,
+					14.0,
+					14.0
+				) {
+				st.gems[i].collected = true
+				st.gemsCollected += 1
+				st.score += 100
+				SpawnBurst(var st, st.gems[i].x, st.gems[i].y, 6, COL_GEM_CORE)
+				sfxEvents.Push(3)
+			}
+		}
+		i += 1
+	}
+
+	i = 0
+	for i < st.pickups.Len() {
+		if !st.pickups[i].collected {
+			st.pickups[i].phase += dt * 3.6
+			if RectsOverlap(
+					st.player.x,
+					st.player.y,
+					st.player.w,
+					st.player.h,
+					st.pickups[i].x - 10.0,
+					st.pickups[i].y - 10.0,
+					20.0,
+					20.0
+				) {
+				st.pickups[i].collected = true
+				st.player.hasBlaster = true
+				st.score += 250
+				SpawnBurst(var st, st.pickups[i].x, st.pickups[i].y, 12, COL_BOLT_CYAN)
+				sfxEvents.Push(4)
+			}
+		}
+		i += 1
+	}
+
+	i = 0
+	for i < st.enemies.Len() {
+		var e = st.enemies[i]
+		if e.alive {
+			if e.hitFlash > 0 {
+				e.hitFlash -= 1
+			}
+			e.phase += dt * 3.2
+			e.x += e.vx * dt
+			if e.x < e.minX {
+				e.x = e.minX
+				e.vx = AbsF64(e.vx)
+			} else if e.x > e.maxX {
+				e.x = e.maxX
+				e.vx = -AbsF64(e.vx)
+			}
+			match e.kind {
+				.HoverBot => {
+					e.y = e.baseY + math.Sin(e.phase) * 14.0
+				}
+				.Hopper => {}
+			}
+			if RectsOverlap(st.player.x, st.player.y, st.player.w, st.player.h, e.x, e.y, e.w, e.h) {
+				if st.player.vy > 0.0 && prevBottom <= e.y + 8.0 {
+					e.alive = false
+					st.player.vy = JUMP_VELOCITY * 0.72
+					st.score += 150
+					SpawnBurst(var st, e.x + 8.0, e.y + 8.0, 8, COL_HOPPER_BODY)
+					sfxEvents.Push(7)
+				} else if st.player.invulnTimer == 0 {
+					if st.player.hp > 1 {
+						st.player.hp -= 1
+					}
+					st.player.invulnTimer = INVULN_FRAMES
+					st.shakeTimer = 8
+					sfxEvents.Push(6)
+				}
+			}
+			st.enemies[i] = e
+		}
+		i += 1
+	}
+
+	if !st.boss.active && !st.boss.defeated && st.player.x >= BOSS_TRIGGER_X {
+		st.boss.active = true
+		st.player.respawnX = BOSS_ARENA_MIN_X + 48.0
+		st.player.respawnY = 280.0
+	}
+	if st.boss.active && !st.boss.defeated {
+		if st.boss.hitFlash > 0 {
+			st.boss.hitFlash -= 1
+		}
+		st.boss.phase += dt * 1.9
+		st.boss.x = st.boss.baseX + math.Sin(st.boss.phase * 0.65) * 48.0
+		st.boss.y = st.boss.baseY + math.Sin(st.boss.phase * 1.3) * 38.0
+		st.boss.attackTimer -= 1
+		st.boss.telegraphTimer = if st.boss.attackTimer <= 20 && st.boss.attackTimer > 0 {
+			st.boss.attackTimer
+		} else {
+			0
+		}
+		if st.boss.attackTimer <= 0 {
+			let cx = st.boss.x + st.boss.w * 0.5
+			let cy = st.boss.y + st.boss.h * 0.5
+			let dx = st.player.x + 7.0 - cx
+			let dy = st.player.y + 10.0 - cy
+			let dist = math.Sqrt(dx * dx + dy * dy)
+			let nx = if dist > 1.0 { dx / dist } else { -1.0 }
+			let ny = if dist > 1.0 { dy / dist } else { 0.0 }
+			SpawnProjectile(var st, cx, cy, nx * ENEMY_PROJ_SPEED, ny * ENEMY_PROJ_SPEED, 5.0, false)
+			SpawnProjectile(var st, cx, cy, nx * ENEMY_PROJ_SPEED * 0.9, (ny - 0.28) * ENEMY_PROJ_SPEED, 4.5, false)
+			SpawnProjectile(var st, cx, cy, nx * ENEMY_PROJ_SPEED * 0.9, (ny + 0.28) * ENEMY_PROJ_SPEED, 4.5, false)
+			st.boss.attackTimer = 105
+		}
+	}
+
+	i = 0
+	for i < st.projectiles.Len() {
+		var pr = st.projectiles[i]
+		if pr.active {
+			pr.x += pr.vx * dt
+			pr.y += pr.vy * dt
+			pr.ttl -= 1
+			let ptx = math.Floor(pr.x / ts) as I64
+			let pty = math.Floor(pr.y / ts) as I64
+			if pr.ttl <= 0 || IsSolidTile(lvl, ptx, pty) {
+				pr.active = false
+				SpawnBurst(var st, pr.x, pr.y, 3, if pr.fromPlayer {
+					COL_BOLT_CYAN
+				} else {
+					COL_ORB_MAGENTA
+				})
+			} else if pr.fromPlayer {
+				var ei: I64 = 0
+				for ei < st.enemies.Len() {
+					if st.enemies[ei].alive &&
+							RectsOverlap(
+							pr.x - pr.radius,
+							pr.y - pr.radius,
+							pr.radius * 2.0,
+							pr.radius * 2.0,
+							st.enemies[ei].x,
+							st.enemies[ei].y,
+							st.enemies[ei].w,
+							st.enemies[ei].h
+						) {
+						st.enemies[ei].hp -= 1
+						st.enemies[ei].hitFlash = 6
+						pr.active = false
+						if st.enemies[ei].hp <= 0 {
+							st.enemies[ei].alive = false
+							st.score += 150
+							SpawnBurst(var st, st.enemies[ei].x + 8.0, st.enemies[ei].y + 8.0, 10, COL_WARN)
+						}
+						sfxEvents.Push(7)
+						break
+					}
+					ei += 1
+				}
+				if pr.active && st.boss.active && !st.boss.defeated &&
+						RectsOverlap(
+						pr.x - pr.radius,
+						pr.y - pr.radius,
+						pr.radius * 2.0,
+						pr.radius * 2.0,
+						st.boss.x,
+						st.boss.y,
+						st.boss.w,
+						st.boss.h
+					) {
+					st.boss.hp -= 1
+					st.boss.hitFlash = 6
+					pr.active = false
+					st.shakeTimer = 4
+					SpawnBurst(var st, pr.x, pr.y, 8, COL_BOSS_CORE)
+					if st.boss.hp <= 0 {
+						st.boss.defeated = true
+						st.boss.active = false
+						st.score += 1000
+						SpawnBurst(var st, st.boss.x + 22.0, st.boss.y + 22.0, 22, COL_GEM_CORE)
+						sfxEvents.Push(8)
+					} else {
+						sfxEvents.Push(7)
+					}
+				}
+			} else if st.player.invulnTimer == 0 &&
+					RectsOverlap(
+					pr.x - pr.radius,
+					pr.y - pr.radius,
+					pr.radius * 2.0,
+					pr.radius * 2.0,
+					st.player.x,
+					st.player.y,
+					st.player.w,
+					st.player.h
+				) {
+				pr.active = false
+				if st.player.hp > 1 {
+					st.player.hp -= 1
+				}
+				st.player.invulnTimer = INVULN_FRAMES
+				st.shakeTimer = 8
+				sfxEvents.Push(6)
+			}
+			st.projectiles[i] = pr
+		}
+		i += 1
+	}
+
+	if st.boss.defeated && !st.victory &&
+			RectsOverlap(
+			st.player.x,
+			st.player.y,
+			st.player.w,
+			st.player.h,
+			st.beaconX - 8.0,
+			st.beaconY - 32.0,
+			32.0,
+			56.0
+		) {
+		st.victory = true
+		st.score += 500
+		sfxEvents.Push(8)
+	}
+
+	i = 0
+	for i < st.particles.Len() {
+		var pt = st.particles[i]
+		if pt.active {
+			pt.x += pt.vx * dt
+			pt.y += pt.vy * dt
+			pt.vy += 240.0 * dt
+			pt.life -= 1
+			if pt.life <= 0 {
+				pt.active = false
+			}
+			st.particles[i] = pt
+		}
+		i += 1
+	}
+
+	let targetCamX = if st.boss.active && !st.boss.defeated {
+		BOSS_ARENA_MIN_X - 8.0
+	} else {
+		ClampF64(st.player.x - VIEW_W as F64 * 0.36, 0.0, WORLD_W - VIEW_W as F64)
+	}
+	st.camX = st.camX + (targetCamX - st.camX) * 0.14
+	st.camY = 40.0
+	st.frameIndex += 1
+	st.lastSfxCount = sfxEvents.Len()
+}
+
+/// Builds a deterministic 600-frame scripted LREP replay showing platforming,
+/// gem collection, Prism Blaster pickup, shooting patrol bots, and moving toward the boss.
+pub fun BuildDemo600Replay(seed: U64) -> List[U8] ! String {
+	let rec = replay.ReplayRecorder.New(seed)
+	var f: I64 = 0
+	for f < DEMO_FRAMES {
+		if f == 0 {
+			_ = rec.RecordEvent(.KeyDown(ACT_KEY_RIGHT))
+		}
+		if f == 18 || f == 68 || f == 118 || f == 176 || f == 240 || f == 300 || f == 365 ||
+				f == 430 || f == 495 || f == 545 {
+			_ = rec.RecordEvent(.KeyDown(ACT_KEY_JUMP))
+		}
+		if f == 34 || f == 86 || f == 134 || f == 194 || f == 258 || f == 318 || f == 383 ||
+				f == 448 || f == 511 || f == 560 {
+			_ = rec.RecordEvent(.KeyUp(ACT_KEY_JUMP))
+		}
+		if f == 145 || f == 215 || f == 280 || f == 340 || f == 410 || f == 470 || f == 525 {
+			_ = rec.RecordEvent(.KeyDown(ACT_KEY_FIRE))
+		}
+		if f == 160 || f == 230 || f == 295 || f == 355 || f == 425 || f == 485 || f == 540 {
+			_ = rec.RecordEvent(.KeyUp(ACT_KEY_FIRE))
+		}
+		if f == 520 {
+			_ = rec.RecordEvent(.KeyUp(ACT_KEY_RIGHT))
+			_ = rec.RecordEvent(.KeyDown(ACT_KEY_LEFT))
+		}
+		if f == 548 {
+			_ = rec.RecordEvent(.KeyUp(ACT_KEY_LEFT))
+			_ = rec.RecordEvent(.KeyDown(ACT_KEY_RIGHT))
+		}
+		_ = rec.CommitFrame(FIXED_DT_MS)
+		f += 1
+	}
+	match rec.Encode() {
+		.Ok(bytes) => .Ok(bytes)
+		.Err(e) => .Err("encode replay failed: " + e.ToString())
+	}
+}

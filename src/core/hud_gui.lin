@@ -1,0 +1,223 @@
+//! Immediate-mode `gui@0.2.1` MidnightDark top HUD bar, boss bar, and Ghost Replay badge.
+//! Pure Lin: renders into a reusable `gui.SoftwareSurface` and composites via `draw2d.BlitRgbaBuffer`.
+
+import draw2d
+import gui
+
+pub struct HudGuiPanel {
+	pub ctx: gui.UiContext
+	pub surf: gui.SoftwareSurface
+	pub theme: gui.Theme
+	pub blitBuf: List[U32]
+	pub barReady: Bool
+}
+
+pub fun JumpQuestTheme() -> gui.Theme {
+	gui.Theme{
+		background: gui.Color.FromU32(COL_BG_DEEP)
+		surface: gui.Color.FromU32(COL_SURFACE_PANEL)
+		surfaceAlt: gui.Color.Rgb(22u8, 32u8, 51u8)
+		panelHeader: gui.Color.Rgb(22u8, 32u8, 51u8)
+		border: gui.Color.FromU32(COL_BORDER)
+		borderFocused: gui.Color.FromU32(COL_PRIMARY_CYAN)
+		text: gui.Color.FromU32(COL_TEXT_PRIMARY)
+		textMuted: gui.Color.FromU32(COL_TEXT_MUTED)
+		accent: gui.Color.FromU32(COL_PRIMARY_CYAN)
+		accentHover: gui.Color.FromU32(COL_ACCENT_GLOW)
+		accentActive: gui.Color.Rgb(14u8, 165u8, 233u8)
+		accentText: gui.Color.FromU32(COL_BG_DEEP)
+		controlBg: gui.Color.Rgb(30u8, 41u8, 59u8)
+		controlHover: gui.Color.Rgb(51u8, 65u8, 85u8)
+		controlActive: gui.Color.Rgb(15u8, 23u8, 42u8)
+		inputBg: gui.Color.FromU32(COL_BG_DEEP)
+		selectionBg: gui.Color.Rgba(56u8, 189u8, 248u8, 96u8)
+		success: gui.Color.FromU32(COL_SUCCESS)
+		warning: gui.Color.FromU32(COL_WARN)
+		danger: gui.Color.FromU32(COL_DANGER)
+		spacing: 4.0
+		padding: 6.0
+		cornerRadius: 6.0
+		borderWidth: 1.0
+		fontScale: 1
+		itemHeight: 16.0
+		scrollbarWidth: 4.0
+	}
+}
+
+pub fun NewHudGuiPanel() -> HudGuiPanel {
+	let theme = JumpQuestTheme()
+	let ctx = gui.UiContext.WithTheme(HUD_BAR_W as F64, HUD_BAR_H as F64, theme)
+	let surf = gui.SoftwareSurface.NewFilled(HUD_BAR_W, HUD_BAR_H, gui.Color.Transparent())
+	HudGuiPanel{
+		ctx: ctx
+		surf: surf
+		theme: theme
+		blitBuf: List[U32].WithCapacity(HUD_BAR_W * HUD_BAR_H)
+		barReady: false
+	}
+}
+
+pub fun RenderHudOverlay(
+	var panel: HudGuiPanel,
+	var tr: HudTextRenderer,
+	var canvas: draw2d.CanvasRgba,
+	tel: FrameTelemetry,
+	guiInput: gui.GuiInput
+) {
+	// Hoist FrameTelemetry (>64B struct) fields to local scalars once
+	let score = tel.score
+	let gemsCollected = tel.gemsCollected
+	let totalGems = tel.totalGems
+	let hp = tel.hp
+	let maxHp = tel.maxHp
+	let hasBlaster = tel.hasBlaster
+	let frameIndex = tel.frameIndex
+	let coyoteActive = tel.coyoteActive
+	let ghostActive = tel.ghostActive
+	let ghostFrame = tel.ghostFrame
+	let bossActive = tel.bossActive
+	let bossDefeated = tel.bossDefeated
+	let bossHp = tel.bossHp
+	let bossMaxHp = tel.bossMaxHp
+	let victory = tel.victory
+
+	let w = panel.surf.Width()
+	let h = panel.surf.Height()
+	if !panel.barReady {
+		// Render static MidnightDark top bar backing via gui.SoftwareSurface once per panel
+		panel.ctx.BeginFrameWithTheme(guiInput, panel.theme)
+		_ = panel.ctx.Separator()
+		let dl = panel.ctx.EndFrame()
+		panel.surf.Clear(gui.Color.Rgba(11u8, 18u8, 32u8, 212u8))
+		panel.surf.Render(dl)
+		panel.blitBuf.Clear()
+		var y: I64 = 0
+		for y < h {
+			var x: I64 = 0
+			for x < w {
+				panel.blitBuf.Push(panel.surf.GetPixelU32(x, y))
+				x += 1
+			}
+			y += 1
+		}
+		panel.barReady = true
+	}
+	canvas.BlitRgbaBuffer(0, 0, panel.blitBuf.AsSlice(), w, h, w, true)
+	canvas.HLine(0, h - 1, w, COL_BORDER)
+	canvas.HLine(0, 0, w, COL_PRIMARY_CYAN)
+
+	// Brand & Score / Gems via TTF rasterizer
+	DrawHudText(var tr, var canvas, 10, 7, "JUMPQUEST", 12.0, COL_PRIMARY_CYAN)
+	DrawHudText(var tr, var canvas, 10, 22, "SCORE " + score.ToString(), 10.0, COL_TEXT_PRIMARY)
+
+	// HP pips
+	DrawHudText(var tr, var canvas, 148, 7, "HP", 10.0, COL_TEXT_MUTED)
+	var hpIdx: I64 = 0
+	for hpIdx < maxHp {
+		let px = 172 + hpIdx * 13
+		let col = if hpIdx < hp { COL_DANGER } else { COL_BORDER }
+		canvas.FillRoundedRect(px, 8, 10, 8, 2, col)
+		if hpIdx < hp {
+			canvas.FillRect(px + 2, 10, 3, 2, 0xFFE4E6FFu32)
+		}
+		hpIdx += 1
+	}
+
+	// Gem counter icon + count
+	canvas.FillRect(152, 23, 6, 6, COL_GEM_CORE)
+	canvas.DrawRect(151, 22, 8, 8, COL_GEM_EDGE)
+	DrawHudText(
+		var tr,
+		var canvas,
+		164,
+		22,
+		"GEMS " + gemsCollected.ToString() + "/" + totalGems.ToString(),
+		10.0,
+		COL_WARN
+	)
+
+	// Blaster status pill
+	let blasterX: I64 = 290
+	let bCol = if hasBlaster {
+		COL_BOLT_CYAN
+	} else {
+		COL_BORDER
+	}
+	canvas.FillRoundedRect(blasterX, 7, 108, 13, 3, 0x16243DFFu32)
+	canvas.DrawRoundedRect(blasterX, 7, 108, 13, 3, bCol)
+	let bText = if hasBlaster {
+		"BLASTER: ON"
+	} else {
+		"BLASTER: --"
+	}
+	let bTextCol = if hasBlaster {
+		COL_ACCENT_GLOW
+	} else {
+		COL_TEXT_MUTED
+	}
+	DrawHudText(var tr, var canvas, blasterX + 6, 10, bText, 9.0, bTextCol)
+
+	// Jump assist / coyote indicator
+	let coyCol = if coyoteActive {
+		COL_SUCCESS
+	} else {
+		COL_TEXT_MUTED
+	}
+	DrawHudText(var tr, var canvas, blasterX, 24, "FRM " + frameIndex.ToString(), 9.0, coyCol)
+
+	// Ghost Replay badge (top-right)
+	let gx: I64 = VIEW_W - 146
+	let ghostBorder = if ghostActive {
+		COL_ACCENT_GLOW
+	} else {
+		COL_BORDER
+	}
+	let ghostBg = if ghostActive {
+		0x0C3042DDu32
+	} else {
+		0x16243DCCu32
+	}
+	canvas.FillRoundedRect(gx, 6, 136, 26, 4, ghostBg)
+	canvas.DrawRoundedRect(gx, 6, 136, 26, 4, ghostBorder)
+	if ghostActive {
+		canvas.FillCircle(gx + 10, 14, 3, COL_ACCENT_GLOW)
+		DrawHudText(var tr, var canvas, gx + 18, 10, "GHOST REPLAY", 9.0, COL_ACCENT_GLOW)
+		DrawHudText(var tr, var canvas, gx + 10, 21, "LREP F:" + ghostFrame.ToString(), 8.0, COL_TEXT_PRIMARY)
+	} else {
+		DrawHudText(var tr, var canvas, gx + 10, 10, "GHOST OFF [G]", 9.0, COL_TEXT_MUTED)
+		DrawHudText(var tr, var canvas, gx + 10, 21, "LIVE RUN", 8.0, COL_TEXT_MUTED)
+	}
+
+	// Mini-boss HP bar when active in arena
+	if bossActive && !bossDefeated {
+		let bw: I64 = 240
+		let bx: I64 = (VIEW_W - bw) / 2
+		let by: I64 = HUD_BAR_H + 10
+		canvas.FillRoundedRect(bx - 6, by - 14, bw + 12, 28, 5, 0x0F172AD8u32)
+		canvas.DrawRoundedRect(bx - 6, by - 14, bw + 12, 28, 5, COL_BOSS_TRIM_GLOW)
+		DrawHudText(var tr, var canvas, bx, by - 11, "AEGIS CORE SENTINEL", 9.0, COL_BOSS_TRIM_GLOW)
+		canvas.FillRect(bx, by + 1, bw, 8, 0x1E293BFFu32)
+		let ratio = if bossMaxHp > 0 {
+			bossHp as F64 / bossMaxHp as F64
+		} else {
+			0.0
+		}
+		let fillW = (bw as F64 * ClampF64(ratio, 0.0, 1.0)) as I64
+		if fillW > 0 {
+			canvas.FillRect(bx, by + 1, fillW, 8, COL_BOSS_CORE)
+			canvas.FillRect(bx, by + 1, fillW, 2, 0xFDA4AFFFu32)
+		}
+		canvas.DrawRect(bx, by + 1, bw, 8, COL_BORDER)
+	}
+
+	// Victory banner
+	if victory {
+		let vw: I64 = 260
+		let vx: I64 = (VIEW_W - vw) / 2
+		let vy: I64 = 128
+		canvas.FillRoundedRect(vx, vy, vw, 52, 8, 0x0F172AE8u32)
+		canvas.DrawRoundedRect(vx, vy, vw, 52, 8, COL_SUCCESS)
+		DrawHudText(var tr, var canvas, vx + 36, vy + 11, "CITADEL CLEARED!", 14.0, COL_SUCCESS)
+		DrawHudText(var tr, var canvas, vx + 52, vy + 31, "SCORE: " + score.ToString(), 11.0, COL_WARN)
+	}
+}

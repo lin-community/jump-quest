@@ -1,0 +1,264 @@
+//! Pure game state definitions, animation state machine enums, and deterministic state hashing.
+
+pub enum AnimState {
+	Idle
+	Run
+	Jump
+	Fall
+	Shoot
+	Hurt
+	Victory
+}
+
+pub fun AnimStateId(s: AnimState) -> I64 {
+	match s {
+		.Idle => 0
+		.Run => 1
+		.Jump => 2
+		.Fall => 3
+		.Shoot => 4
+		.Hurt => 5
+		.Victory => 6
+	}
+}
+
+pub fun AnimStateFromId(id: I64) -> AnimState {
+	match id {
+		1 => .Run
+		2 => .Jump
+		3 => .Fall
+		4 => .Shoot
+		5 => .Hurt
+		6 => .Victory
+		_ => .Idle
+	}
+}
+
+pub struct Player {
+	pub x: F64
+	pub y: F64
+	pub vx: F64
+	pub vy: F64
+	pub w: F64
+	pub h: F64
+	pub facing: I64
+	pub onGround: Bool
+	pub coyoteTimer: I64
+	pub jumpBufferTimer: I64
+	pub dropThroughTimer: I64
+	pub hp: I64
+	pub maxHp: I64
+	pub invulnTimer: I64
+	pub hasBlaster: Bool
+	pub fireCooldown: I64
+	pub shootPoseTimer: I64
+	pub animState: AnimState
+	pub animFrame: F64
+	pub squashX: F64
+	pub squashY: F64
+	pub runPhase: F64
+	pub respawnX: F64
+	pub respawnY: F64
+}
+
+pub struct Gem {
+	pub x: F64
+	pub y: F64
+	pub baseY: F64
+	pub collected: Bool
+	pub phase: F64
+}
+
+pub struct Pickup {
+	pub x: F64
+	pub y: F64
+	pub collected: Bool
+	pub phase: F64
+}
+
+pub enum EnemyKind {
+	Hopper
+	HoverBot
+}
+
+pub struct Enemy {
+	pub kind: EnemyKind
+	pub x: F64
+	pub y: F64
+	pub vx: F64
+	pub vy: F64
+	pub w: F64
+	pub h: F64
+	pub minX: F64
+	pub maxX: F64
+	pub baseY: F64
+	pub hp: I64
+	pub alive: Bool
+	pub phase: F64
+	pub hitFlash: I64
+}
+
+pub struct Projectile {
+	pub x: F64
+	pub y: F64
+	pub vx: F64
+	pub vy: F64
+	pub radius: F64
+	pub fromPlayer: Bool
+	pub ttl: I64
+	pub active: Bool
+}
+
+pub struct Particle {
+	pub x: F64
+	pub y: F64
+	pub vx: F64
+	pub vy: F64
+	pub life: I64
+	pub maxLife: I64
+	pub color: U32
+	pub size: I64
+	pub active: Bool
+}
+
+pub struct Boss {
+	pub active: Bool
+	pub defeated: Bool
+	pub x: F64
+	pub y: F64
+	pub baseX: F64
+	pub baseY: F64
+	pub w: F64
+	pub h: F64
+	pub hp: I64
+	pub maxHp: I64
+	pub phase: F64
+	pub attackTimer: I64
+	pub hitFlash: I64
+	pub telegraphTimer: I64
+}
+
+pub struct GhostPose {
+	pub x: F64
+	pub y: F64
+	pub facing: I64
+	pub animId: I64
+	pub frameIndex: I64
+	pub valid: Bool
+}
+
+pub struct SimSettings {
+	pub paused: Bool = false
+	pub muted: Bool = false
+	pub showGhost: Bool = true
+	pub recording: Bool = false
+}
+
+pub struct FrameTelemetry {
+	pub frameIndex: I64
+	pub score: I64
+	pub gemsCollected: I64
+	pub totalGems: I64
+	pub hp: I64
+	pub maxHp: I64
+	pub hasBlaster: Bool
+	pub bossActive: Bool
+	pub bossDefeated: Bool
+	pub bossHp: I64
+	pub bossMaxHp: I64
+	pub victory: Bool
+	pub coyoteActive: Bool
+	pub ghostActive: Bool
+	pub ghostFrame: I64
+	pub activeEnemies: I64
+	pub activeProjectiles: I64
+	pub stateHash: U64
+}
+
+pub struct GameState {
+	pub frameIndex: I64
+	pub rng: SplitMix64
+	pub player: Player
+	pub camX: F64
+	pub camY: F64
+	pub score: I64
+	pub gemsCollected: I64
+	pub totalGems: I64
+	pub gems: List[Gem]
+	pub pickups: List[Pickup]
+	pub enemies: List[Enemy]
+	pub projectiles: List[Projectile]
+	pub particles: List[Particle]
+	pub particleCursor: I64
+	pub boss: Boss
+	pub beaconX: F64
+	pub beaconY: F64
+	pub victory: Bool
+	pub prevJumpHeld: Bool
+	pub prevFireHeld: Bool
+	pub prevGhostHeld: Bool
+	pub prevMuteHeld: Bool
+	pub prevPauseHeld: Bool
+	pub shakeTimer: I64
+	pub bannerTimer: I64
+	pub lastSfxCount: I64
+}
+
+/// Computes a deterministic 64-bit FNV-1a hash over all quantized simulation state.
+pub fun ComputeStateHash(st: GameState) -> U64 {
+	var h = HashInit()
+	h = HashMixI64(h, st.frameIndex)
+	h = HashMixU64(h, st.rng.state)
+	h = HashMixI64(h, Quantize(st.player.x, 1024.0))
+	h = HashMixI64(h, Quantize(st.player.y, 1024.0))
+	h = HashMixI64(h, Quantize(st.player.vx, 1024.0))
+	h = HashMixI64(h, Quantize(st.player.vy, 1024.0))
+	h = HashMixI64(h, st.player.facing)
+	h = HashMixI64(h, if st.player.onGround { 1 } else { 0 })
+	h = HashMixI64(h, st.player.coyoteTimer)
+	h = HashMixI64(h, st.player.jumpBufferTimer)
+	h = HashMixI64(h, st.player.hp)
+	h = HashMixI64(h, if st.player.hasBlaster { 1 } else { 0 })
+	h = HashMixI64(h, AnimStateId(st.player.animState))
+	h = HashMixI64(h, st.score)
+	h = HashMixI64(h, st.gemsCollected)
+	h = HashMixI64(h, if st.victory { 1 } else { 0 })
+
+	var i: I64 = 0
+	for i < st.gems.Len() {
+		h = HashMixI64(h, if st.gems[i].collected { 1 } else { 0 })
+		i += 1
+	}
+	i = 0
+	for i < st.pickups.Len() {
+		h = HashMixI64(h, if st.pickups[i].collected { 1 } else { 0 })
+		i += 1
+	}
+	i = 0
+	for i < st.enemies.Len() {
+		let e = st.enemies[i]
+		h = HashMixI64(h, if e.alive { 1 } else { 0 })
+		if e.alive {
+			h = HashMixI64(h, Quantize(e.x, 256.0))
+			h = HashMixI64(h, Quantize(e.y, 256.0))
+			h = HashMixI64(h, e.hp)
+		}
+		i += 1
+	}
+	i = 0
+	for i < st.projectiles.Len() {
+		let p = st.projectiles[i]
+		if p.active {
+			h = HashMixI64(h, if p.fromPlayer { 1 } else { 2 })
+			h = HashMixI64(h, Quantize(p.x, 256.0))
+			h = HashMixI64(h, Quantize(p.y, 256.0))
+		}
+		i += 1
+	}
+	h = HashMixI64(h, if st.boss.active { 1 } else { 0 })
+	h = HashMixI64(h, if st.boss.defeated { 1 } else { 0 })
+	h = HashMixI64(h, st.boss.hp)
+	h = HashMixI64(h, Quantize(st.boss.x, 256.0))
+	h = HashMixI64(h, Quantize(st.boss.y, 256.0))
+	h
+}

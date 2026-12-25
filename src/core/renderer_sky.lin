@@ -1,0 +1,106 @@
+//! Static sky-gradient backdrop cache and parallax twilight sky layers for JumpQuest.
+
+import draw2d
+
+pub struct WorldRenderer {
+	pub skyBackdrop: List[U32]
+}
+
+pub fun NewWorldRenderer() -> WorldRenderer {
+	let total = VIEW_W * VIEW_H
+	let buf = List[U32].WithCapacity(total)
+	var y: I64 = 0
+	for y < VIEW_H {
+		let col = if y < 84 {
+			COL_SKY_TOP
+		} else if y < 152 {
+			COL_SKY_MID_1
+		} else if y < 218 {
+			COL_SKY_MID_2
+		} else if y < 274 {
+			COL_SKY_HORIZON
+		} else {
+			COL_SKY_GLOW
+		}
+		var x: I64 = 0
+		for x < VIEW_W {
+			buf.Push(col)
+			x += 1
+		}
+		y += 1
+	}
+	WorldRenderer{ skyBackdrop: buf }
+}
+
+fun DrawParallaxSkyLayers(var canvas: draw2d.CanvasRgba, camX: F64, frame: I64) {
+	// Twinkling distant stars
+	let starScroll = (camX * 0.04) as I64
+	var si: I64 = 0
+	for si < 28 {
+		let sx = (si * 97 + 23 - starScroll) % VIEW_W
+		let wx = if sx < 0 { sx + VIEW_W } else { sx }
+		let sy = 44 + si * 43 % 108
+		let pulse = (frame / 18 + si) % 4
+		let sz = if pulse == 0 { 2 } else { 1 }
+		canvas.FillRect(wx, sy, sz, sz, COL_STAR)
+		si += 1
+	}
+
+	// Warm sunset citadel sun disc (very slow parallax)
+	let sunX = 480 - (camX * 0.03) as I64
+	let sunY: I64 = 126
+	canvas.FillCircleAA(sunX as F64, sunY as F64, 42.0, 0xF59E0B22u32)
+	canvas.FillCircleAA(sunX as F64, sunY as F64, 30.0, 0xF59E0B55u32)
+	canvas.FillCircle(sunX, sunY, 22, COL_SUN_CORE)
+	// Soft horizon sheen bands across lower sun disc
+	canvas.BlendRect(sunX - 20, sunY + 8, 40, 2, 0xC97D5D88u32)
+	canvas.BlendRect(sunX - 16, sunY + 13, 32, 2, 0x5E547599u32)
+
+	// Drifting pixel clouds (0.12x parallax)
+	let cloudShift = frame / 5 - (camX * 0.12) as I64
+	let cloudWrapW = VIEW_W + 180
+	var ci: I64 = 0
+	for ci < 7 {
+		let wrap = (ci * 150 + cloudShift) % cloudWrapW
+		let cx = (if wrap < 0 { wrap + cloudWrapW } else { wrap }) - 90
+		let cy = 70 + ci * 29 % 72
+		canvas.BlendRect(cx, cy, 46, 10, COL_CLOUD)
+		canvas.BlendRect(cx + 8, cy - 6, 28, 6, COL_CLOUD)
+		ci += 1
+	}
+
+	// Far mountain silhouettes (0.18x parallax)
+	let farScroll = (camX * 0.18) as I64
+	var mx: I64 = -(farScroll % 160) - 160
+	for mx < VIEW_W + 160 {
+		canvas.FillTriangle(mx, 310, mx + 80, 178, mx + 160, 310, COL_HILL_FAR)
+		canvas.FillTriangle(mx + 60, 310, mx + 130, 205, mx + 210, 310, COL_HILL_FAR)
+		mx += 160
+	}
+
+	// Mid-ground ruined aqueduct arches (0.38x parallax)
+	let midScroll = (camX * 0.38) as I64
+	var ax: I64 = -(midScroll % 120) - 120
+	for ax < VIEW_W + 120 {
+		canvas.FillRect(ax, 232, 16, 128, COL_HILL_MID)
+		canvas.FillRect(ax + 16, 232, 56, 14, COL_ARCH_STONE)
+		canvas.FillRect(ax + 72, 232, 16, 128, COL_HILL_MID)
+		canvas.FillRect(ax + 88, 246, 32, 114, COL_HILL_MID)
+		// Highlight lip
+		canvas.HLine(ax, 232, 88, 0x3B5175FFu32)
+		ax += 120
+	}
+}
+
+fun DrawSkyBandsAndLayers(var canvas: draw2d.CanvasRgba, camX: F64, frame: I64, backdrop: Slice[U32]) {
+	if backdrop.Len() >= VIEW_W * VIEW_H {
+		canvas.BlitRgbaBuffer(0, 0, backdrop, VIEW_W, VIEW_H, VIEW_W, false)
+	} else {
+		canvas.FillRect(0, 0, VIEW_W, 84, COL_SKY_TOP)
+		canvas.FillRect(0, 84, VIEW_W, 68, COL_SKY_MID_1)
+		canvas.FillRect(0, 152, VIEW_W, 66, COL_SKY_MID_2)
+		canvas.FillRect(0, 218, VIEW_W, 56, COL_SKY_HORIZON)
+		canvas.FillRect(0, 274, VIEW_W, 86, COL_SKY_GLOW)
+	}
+	DrawParallaxSkyLayers(var canvas, camX, frame)
+}

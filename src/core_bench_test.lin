@@ -1,0 +1,87 @@
+//! Benchmarks for `jump-quest` (run serially when machine is idle; never during parallel builds).
+
+@file:When(BuildTarget.IS_TEST)
+
+import gui
+import replay
+import src
+import src.core
+import std.testing
+
+fun MakeBenchEngine() -> core.GameEngine {
+	match core.GameEngine.New(core.DEMO_SEED, src.LEVEL_CITADEL_JSON, src.HUD_FONT_TTF) {
+		.Ok(e) => e
+		.Err(msg) => panic ("bench engine init failed: " + msg)
+	}
+}
+
+fun MakeDemoReplayBytes() -> List[U8] {
+	match core.BuildDemo600Replay(core.DEMO_SEED) {
+		.Ok(b) => b
+		.Err(msg) => panic ("bench replay build failed: " + msg)
+	}
+}
+
+@Bench
+fun BenchStep600Frames(b: ^testing.Bench) {
+	let lvl = match core.LoadLevel(src.LEVEL_CITADEL_JSON) {
+		.Ok(l) => l
+		.Err(msg) => panic ("bench level load failed: " + msg)
+	}
+	b.Iter(() => {
+		var sfx: List[I64] = []
+		var st = core.BuildInitialState(core.DEMO_SEED, lvl)
+		var f: I64 = 0
+		for f < core.DEMO_FRAMES {
+			let jump = (f >= 18 && f < 34) || (f >= 118 && f < 134) || (f >= 240 && f < 258)
+			let fire = (f >= 145 && f < 160) || (f >= 280 && f < 295)
+			sfx.Clear()
+			core.StepSimulation(var st, lvl, false, true, jump, false, fire, var sfx)
+			f += 1
+		}
+		b.Keep(core.ComputeStateHash(st))
+	})
+}
+
+@Bench
+fun BenchRenderFrame640x360(b: ^testing.Bench) {
+	let lrep = MakeDemoReplayBytes()
+	let eng = box MakeBenchEngine()
+	match eng.AttachGhostReplay(lrep.AsSlice()) {
+		.Ok(_) => eng.PreAdvanceGhost(36)
+		.Err(msg) => panic ("attach ghost failed: " + msg)
+	}
+	var i: I64 = 0
+	for i < 150 {
+		eng.Step()
+		i += 1
+	}
+	let idle = gui.GuiInput.New()
+	b.Iter(() => {
+		eng.Render(idle)
+		b.Keep(eng.canvas.GetPixel(320, 180))
+	})
+}
+
+@Bench
+fun BenchReplayVerify600Frames(b: ^testing.Bench) {
+	let lrep = MakeDemoReplayBytes()
+	b.Iter(() => {
+		let player = match replay.ReplayPlayer.FromBytes(lrep.AsSlice()) {
+			.Ok(p) => p
+			.Err(e) => panic ("replay decode failed: " + e.ToString())
+		}
+		var frameCount: I64 = 0
+		var evTotal: I64 = 0
+		for !player.IsDone() {
+			match player.NextFrame() {
+				.Some(fr) => {
+					frameCount += 1
+					evTotal += fr.events.Len()
+				}
+				.None => break
+			}
+		}
+		b.Keep(frameCount + evTotal)
+	})
+}

@@ -1,0 +1,507 @@
+//! Procedural pixel-art renderer (`draw2d.CanvasRgba`) for JumpQuest.
+//! Features twilight sky gradient, parallax hills/clouds/aqueduct arches, culled tilemap,
+//! articulated runner sprites, enemies, Aegis Core mini-boss, particles, and Ghost Replay overlay.
+
+import core.math
+import draw2d
+
+fun DrawSolidTile(var canvas: draw2d.CanvasRgba, sx: I64, sy: I64, gid: I64) {
+	if gid == 1 {
+		// Mossy top citadel stone
+		canvas.FillRect(sx, sy, TILE_SIZE, TILE_SIZE, COL_STONE_BASE)
+		canvas.FillRect(sx, sy, TILE_SIZE, 6, COL_MOSS_TOP)
+		canvas.FillRect(sx, sy, TILE_SIZE, 2, COL_MOSS_LIGHT)
+		canvas.FillRect(sx + 4, sy + 5, 5, 3, COL_MOSS_DARK)
+		canvas.FillRect(sx + 14, sy + 5, 6, 4, COL_MOSS_DARK)
+		canvas.DrawRect(sx, sy + 6, TILE_SIZE, TILE_SIZE - 6, COL_STONE_DARK)
+		canvas.HLine(sx + 1, sy + 14, TILE_SIZE - 2, COL_STONE_DARK)
+		canvas.VLine(sx + 12, sy + 6, 8, COL_STONE_DARK)
+		canvas.VLine(sx + 6, sy + 15, 8, COL_STONE_DARK)
+		canvas.FillRect(sx + 2, sy + 8, 4, 2, COL_STONE_LIGHT)
+	} else if gid == 3 {
+		// Riveted copper block
+		canvas.FillRect(sx, sy, TILE_SIZE, TILE_SIZE, COL_COPPER_BASE)
+		canvas.FillRect(sx, sy, TILE_SIZE, 3, COL_COPPER_LIGHT)
+		canvas.DrawRect(sx, sy, TILE_SIZE, TILE_SIZE, COL_COPPER_DARK)
+		canvas.DrawRect(sx + 3, sy + 3, TILE_SIZE - 6, TILE_SIZE - 6, COL_COPPER_DARK)
+		canvas.FillRect(sx + 2, sy + 2, 2, 2, COL_COPPER_LIGHT)
+		canvas.FillRect(sx + TILE_SIZE - 4, sy + 2, 2, 2, COL_COPPER_LIGHT)
+		canvas.FillRect(sx + 2, sy + TILE_SIZE - 4, 2, 2, COL_COPPER_LIGHT)
+		canvas.FillRect(sx + TILE_SIZE - 4, sy + TILE_SIZE - 4, 2, 2, COL_COPPER_LIGHT)
+	} else if gid == 4 {
+		// Citadel dark boundary stone
+		canvas.FillRect(sx, sy, TILE_SIZE, TILE_SIZE, COL_CITADEL_WALL)
+		canvas.DrawRect(sx, sy, TILE_SIZE, TILE_SIZE, 0x0F172AFFu32)
+		canvas.FillRect(sx + 2, sy + 2, TILE_SIZE - 4, 2, 0x334155FFu32)
+	} else if gid == 5 {
+		// Boss arena glowing trim floor
+		canvas.FillRect(sx, sy, TILE_SIZE, TILE_SIZE, COL_BOSS_FLOOR)
+		canvas.FillRect(sx, sy, TILE_SIZE, 3, COL_BOSS_TRIM)
+		canvas.DrawRect(sx, sy + 3, TILE_SIZE, TILE_SIZE - 3, COL_STONE_DARK)
+		canvas.FillRect(sx + 4, sy + 8, 16, 4, 0x581C87FFu32)
+	} else {
+		// Deep brick stone (gid == 2)
+		canvas.FillRect(sx, sy, TILE_SIZE, TILE_SIZE, COL_STONE_BASE)
+		canvas.DrawRect(sx, sy, TILE_SIZE, TILE_SIZE, COL_STONE_DARK)
+		canvas.HLine(sx, sy + 12, TILE_SIZE, COL_STONE_DARK)
+		canvas.VLine(sx + 12, sy, 12, COL_STONE_DARK)
+		canvas.VLine(sx + 6, sy + 12, 12, COL_STONE_DARK)
+		canvas.VLine(sx + 18, sy + 12, 12, COL_STONE_DARK)
+		canvas.FillRect(sx + 2, sy + 2, 4, 2, COL_STONE_LIGHT)
+		canvas.FillRect(sx + 14, sy + 14, 3, 2, COL_STONE_LIGHT)
+	}
+}
+
+fun DrawOneWayTile(var canvas: draw2d.CanvasRgba, sx: I64, sy: I64, gid: I64, frame: I64) {
+	if gid == 11 {
+		// Translucent cyan energy bridge
+		let pulse = if frame / 10 % 2 == 0 {
+			COL_ENERGY_BRIDGE
+		} else {
+			COL_PRIMARY_CYAN
+		}
+		canvas.BlendRect(sx, sy + 2, TILE_SIZE, 8, COL_ENERGY_GLOW)
+		canvas.FillRect(sx, sy, TILE_SIZE, 4, pulse)
+		canvas.HLine(sx, sy, TILE_SIZE, 0xE0F2FEFFu32)
+		canvas.FillRect(sx + 2, sy + 4, 3, 3, pulse)
+		canvas.FillRect(sx + TILE_SIZE - 5, sy + 4, 3, 3, pulse)
+	} else {
+		// Wooden bridge plank
+		canvas.FillRect(sx, sy, TILE_SIZE, 6, COL_WOOD_PLANK)
+		canvas.FillRect(sx, sy, TILE_SIZE, 2, COL_WOOD_TOP)
+		canvas.DrawRect(sx, sy, TILE_SIZE, 6, COL_COPPER_DARK)
+		canvas.FillRect(sx + 3, sy + 2, 2, 2, COL_COPPER_LIGHT)
+		canvas.FillRect(sx + TILE_SIZE - 5, sy + 2, 2, 2, COL_COPPER_LIGHT)
+	}
+}
+
+fun DrawDecorTile(var canvas: draw2d.CanvasRgba, sx: I64, sy: I64, gid: I64, frame: I64) {
+	if gid == 20 {
+		// Lantern / torch
+		canvas.FillRect(sx + 10, sy + 8, 4, 16, COL_COPPER_DARK)
+		let flick = frame / 6 % 2
+		canvas.FillCircleAA((sx + 12) as F64, (sy + 6) as F64, (7 + flick) as F64, 0xF59E0B44u32)
+		canvas.FillRect(sx + 9, sy + 3 - flick, 6, 6 + flick, COL_WARN)
+		canvas.FillRect(sx + 11, sy + 5, 2, 3, COL_HERO_WHITE)
+	} else if gid == 21 {
+		// Ruined arch column
+		canvas.FillRect(sx + 6, sy, 12, TILE_SIZE, 0x293B57AAu32)
+		canvas.VLine(sx + 6, sy, TILE_SIZE, 0x475569AAu32)
+	} else if gid == 22 {
+		// Moss tuft
+		canvas.FillRect(sx + 4, sy + 18, 4, 6, COL_MOSS_DARK)
+		canvas.FillRect(sx + 9, sy + 16, 4, 8, COL_MOSS_TOP)
+		canvas.FillRect(sx + 14, sy + 19, 4, 5, COL_MOSS_LIGHT)
+	} else if gid == 23 {
+		// Citadel banner
+		canvas.FillRect(sx + 5, sy, 14, 22, COL_HERO_SCARF)
+		canvas.FillRect(sx + 8, sy + 4, 8, 8, COL_HERO_GOLD)
+		canvas.HLine(sx + 4, sy, 16, COL_COPPER_LIGHT)
+	}
+}
+
+fun DrawRunnerSprite(
+	var canvas: draw2d.CanvasRgba,
+	sx: I64,
+	sy: I64,
+	facing: I64,
+	animId: I64,
+	runPhase: F64,
+	squashX: F64,
+	squashY: F64,
+	hasBlaster: Bool,
+	isGhost: Bool,
+	flashWhite: Bool
+) {
+	let bodyCol = if isGhost {
+		COL_GHOST_FILL
+	} else if flashWhite {
+		COL_HERO_WHITE
+	} else {
+		COL_HERO_SUIT
+	}
+	let darkCol = if isGhost {
+		COL_GHOST_OUTLINE
+	} else {
+		COL_HERO_DARK
+	}
+	let visorCol = if isGhost {
+		COL_GHOST_OUTLINE
+	} else {
+		COL_HERO_VISOR
+	}
+	let scarfCol = if isGhost {
+		COL_GHOST_TRAIL
+	} else {
+		COL_HERO_SCARF
+	}
+
+	let bw = (12.0 * squashX) as I64
+	let bh = (18.0 * squashY) as I64
+	let ox = sx + (14 - bw) / 2
+	let oy = sy + (20 - bh)
+
+	// Flowing scarf trailing opposite facing direction
+	let scarfX = if facing >= 0 { ox - 6 } else { ox + bw }
+	let wave = (math.Sin(runPhase * 1.8) * 2.0) as I64
+	if isGhost {
+		canvas.BlendRect(scarfX, oy + 6 + wave, 6, 3, scarfCol)
+	} else {
+		canvas.FillRect(scarfX, oy + 6 + wave, 6, 3, scarfCol)
+		canvas.FillRect(scarfX + (if facing >= 0 { -3 } else { 4 }), oy + 7 - wave, 3, 2, scarfCol)
+	}
+
+	// Legs animated during Run/Jump
+	let legSwing = if animId == 1 {
+		(math.Sin(runPhase * 2.2) * 3.0) as I64
+	} else if animId == 2 || animId == 3 {
+		2
+	} else {
+		0
+	}
+	if isGhost {
+		canvas.BlendRect(ox + 2 - legSwing, oy + bh - 5, 3, 5, bodyCol)
+		canvas.BlendRect(ox + bw - 5 + legSwing, oy + bh - 5, 3, 5, bodyCol)
+		canvas.BlendRect(ox, oy + 1, bw, bh - 5, bodyCol)
+		canvas.DrawRect(ox, oy + 1, bw, bh - 5, darkCol)
+	} else {
+		canvas.FillRect(ox + 2 - legSwing, oy + bh - 5, 3, 5, darkCol)
+		canvas.FillRect(ox + bw - 5 + legSwing, oy + bh - 5, 3, 5, darkCol)
+		// Torso & helmet
+		canvas.FillRect(ox, oy + 1, bw, bh - 5, bodyCol)
+		canvas.DrawRect(ox, oy + 1, bw, bh - 5, darkCol)
+		// Visor highlight
+		let vx = if facing >= 0 { ox + bw - 6 } else { ox + 1 }
+		canvas.FillRect(vx, oy + 3, 5, 3, visorCol)
+		// Belt accent
+		canvas.HLine(ox + 1, oy + bh - 8, bw - 2, COL_HERO_GOLD)
+		// Prism Blaster barrel if collected
+		if hasBlaster {
+			let gx = if facing >= 0 { ox + bw - 1 } else { ox - 7 }
+			canvas.FillRect(gx, oy + 8, 8, 4, COL_COPPER_LIGHT)
+			canvas.FillRect(if facing >= 0 { gx + 6 } else { gx }, oy + 9, 2, 2, COL_BOLT_CYAN)
+		}
+	}
+}
+
+fun DrawBossSprite(var canvas: draw2d.CanvasRgba, boss: Boss, camX: F64, camY: F64, frame: I64) {
+	if !boss.active || boss.defeated {
+		return
+	}
+	let bx = (boss.x - camX) as I64
+	let by = (boss.y - camY) as I64
+	let cx = bx + (boss.w / 2.0) as I64
+	let cy = by + (boss.h / 2.0) as I64
+
+	// Telegraph glow ring before firing plasma spread
+	if boss.telegraphTimer > 0 {
+		canvas.StrokeCircleAA(cx as F64, cy as F64, 30.0 + boss.telegraphTimer as F64 * 0.4, 2.0, COL_ORB_MAGENTA)
+	}
+
+	// Orbiting energy shield segments
+	var k: I64 = 0
+	for k < 4 {
+		let ang = boss.phase * 1.4 + k as F64 * 1.5707963
+		let ox = cx + (math.Cos(ang) * 28.0) as I64
+		let oy = cy + (math.Sin(ang) * 22.0) as I64
+		canvas.FillRoundedRect(ox - 4, oy - 4, 8, 8, 2, COL_BOSS_TRIM_GLOW)
+		canvas.DrawRect(ox - 4, oy - 4, 8, 8, COL_HERO_WHITE)
+		k += 1
+	}
+
+	// Main Aegis Core chassis
+	let armorCol = if boss.hitFlash > 0 {
+		COL_HERO_WHITE
+	} else {
+		COL_BOSS_ARMOR
+	}
+	canvas.FillRoundedRect(bx, by, boss.w as I64, boss.h as I64, 8, armorCol)
+	canvas.DrawRoundedRect(bx, by, boss.w as I64, boss.h as I64, 8, COL_BOSS_TRIM_GLOW)
+	// Pulsing core crystal
+	let pulseR = 9 + frame / 8 % 3
+	canvas.FillCircle(cx, cy, pulseR, COL_BOSS_CORE)
+	canvas.FillCircle(cx - 2, cy - 2, 4, 0xFFE4E6FFu32)
+}
+
+fun RenderWorldBody(
+	var canvas: draw2d.CanvasRgba,
+	lvl: LevelData,
+	st: GameState,
+	ghostTrail: Slice[GhostPose],
+	showGhost: Bool,
+	camX: F64,
+	camY: F64,
+	frame: I64
+) {
+	// Tilemap viewport culling via `tilemap.TileMap.VisibleRange` (hoist >64B fields out of inner loop)
+	let tmap = lvl.map
+	let decorLayer = lvl.decorLayer
+	let solidLayer = lvl.solidLayer
+	let onewayLayer = lvl.onewayLayer
+	let camXi = camX as I64
+	let camYi = camY as I64
+	let vis = tmap.VisibleRange(camX, camY, VIEW_W as F64, VIEW_H as F64)
+	let maxTy = vis.maxTy
+	let maxTx = vis.maxTx
+	var ty = vis.minTy
+	for ty <= maxTy {
+		let sy = ty * TILE_SIZE - camYi
+		var tx = vis.minTx
+		for tx <= maxTx {
+			let sx = tx * TILE_SIZE - camXi
+			if decorLayer >= 0 {
+				let dg = tmap.TileAtIndex(decorLayer, tx, ty)
+				if dg != 0 {
+					DrawDecorTile(var canvas, sx, sy, dg, frame)
+				}
+			}
+			let sg = tmap.TileAtIndex(solidLayer, tx, ty)
+			if sg != 0 {
+				DrawSolidTile(var canvas, sx, sy, sg)
+			}
+			if onewayLayer >= 0 {
+				let og = tmap.TileAtIndex(onewayLayer, tx, ty)
+				if og != 0 {
+					DrawOneWayTile(var canvas, sx, sy, og, frame)
+				}
+			}
+			tx += 1
+		}
+		ty += 1
+	}
+
+	let bossDefeated = st.boss.defeated
+	// Exit beacon tower at eastern arena edge
+	let bx = (st.beaconX - camX) as I64
+	let by = (st.beaconY - camY) as I64
+	if bx > -32 && bx < VIEW_W + 32 {
+		let glow = if bossDefeated {
+			COL_BEACON_GREEN
+		} else {
+			COL_TEXT_MUTED
+		}
+		canvas.FillRect(bx + 6, by - 12, 12, 36, COL_STONE_DARK)
+		canvas.FillCircleAA((bx + 12) as F64, (by - 12) as F64, 12.0, if bossDefeated {
+			0x34D39955u32
+		} else {
+			0x94A3B822u32
+		})
+		canvas.FillCircle(bx + 12, by - 12, 6, glow)
+	}
+
+	// Collectible Sun Gems (bobbing diamond pixel art)
+	let gems = st.gems
+	let gemLen = gems.Len()
+	var i: I64 = 0
+	for i < gemLen {
+		let g = gems[i]
+		if !g.collected {
+			let gx = (g.x - camX) as I64
+			let gy = (g.y - camY) as I64
+			if gx > -16 && gx < VIEW_W + 16 {
+				canvas.FillTriangle(gx, gy - 6, gx - 5, gy, gx + 5, gy, COL_GEM_CORE)
+				canvas.FillTriangle(gx, gy + 6, gx - 5, gy, gx + 5, gy, COL_GEM_EDGE)
+				canvas.FillRect(gx - 1, gy - 3, 2, 2, COL_GEM_SHINE)
+			}
+		}
+		i += 1
+	}
+
+	// Prism Blaster power-up pedestals
+	let pickups = st.pickups
+	let pickupLen = pickups.Len()
+	i = 0
+	for i < pickupLen {
+		let pk = pickups[i]
+		if !pk.collected {
+			let px = (pk.x - camX) as I64
+			let py = (pk.y - camY) as I64
+			let bob = (math.Sin(pk.phase) * 3.0) as I64
+			if px > -24 && px < VIEW_W + 24 {
+				canvas.FillCircleAA(px as F64, (py + bob) as F64, 12.0, 0x22D3EE44u32)
+				canvas.FillRect(px - 7, py - 3 + bob, 14, 6, COL_COPPER_LIGHT)
+				canvas.FillRect(px + 3, py - 2 + bob, 5, 4, COL_BOLT_CYAN)
+				canvas.DrawRect(px - 7, py - 3 + bob, 14, 6, COL_HERO_WHITE)
+			}
+		}
+		i += 1
+	}
+
+	// Enemies (Cobalt Hoppers & Brass Hover-Bots)
+	let enemies = st.enemies
+	let enemyLen = enemies.Len()
+	i = 0
+	for i < enemyLen {
+		let e = enemies[i]
+		if e.alive {
+			let ex = (e.x - camX) as I64
+			let ey = (e.y - camY) as I64
+			if ex > -32 && ex < VIEW_W + 32 {
+				match e.kind {
+					.Hopper => {
+						let col = if e.hitFlash > 0 {
+							COL_HERO_WHITE
+						} else {
+							COL_HOPPER_BODY
+						}
+						canvas.FillRoundedRect(ex, ey, e.w as I64, e.h as I64, 4, col)
+						canvas.DrawRoundedRect(ex, ey, e.w as I64, e.h as I64, 4, COL_HOPPER_DARK)
+						canvas.FillRect(ex + 3, ey + 5, 3, 3, COL_HERO_VISOR)
+						canvas.FillRect(ex + e.w as I64 - 6, ey + 5, 3, 3, COL_HERO_VISOR)
+					}
+					.HoverBot => {
+						let col = if e.hitFlash > 0 {
+							COL_HERO_WHITE
+						} else {
+							COL_HOVER_BODY
+						}
+						canvas.FillRoundedRect(ex, ey, e.w as I64, e.h as I64, 5, col)
+						canvas.FillCircle(ex + (e.w / 2.0) as I64, ey + (e.h / 2.0) as I64, 4, COL_HOVER_CORE)
+						canvas.DrawRoundedRect(ex, ey, e.w as I64, e.h as I64, 5, COL_COPPER_DARK)
+					}
+				}
+			}
+		}
+		i += 1
+	}
+
+	// Mini-Boss Aegis Core
+	DrawBossSprite(var canvas, st.boss, camX, camY, frame)
+
+	let p = st.player
+	// Ghost Replay overlay (trail + translucent silhouette)
+	if showGhost {
+		let gLen = ghostTrail.Len()
+		let gLast = gLen - 1
+		let pRunPhase = p.runPhase
+		i = 0
+		for i < gLen {
+			let gp = ghostTrail[i]
+			if gp.valid {
+				let gsx = (gp.x - camX) as I64
+				let gsy = (gp.y - camY) as I64
+				if i == gLast {
+					DrawRunnerSprite(
+						var canvas,
+						gsx,
+						gsy,
+						gp.facing,
+						gp.animId,
+						pRunPhase,
+						1.0,
+						1.0,
+						false,
+						true,
+						false
+					)
+				} else {
+					canvas.BlendRect(gsx + 4, gsy + 6, 6, 8, COL_GHOST_TRAIL)
+				}
+			}
+			i += 1
+		}
+	}
+
+	// Live player Pip
+	let blinkSkip = p.invulnTimer > 0 && p.invulnTimer / 4 % 2 == 0
+	if !blinkSkip {
+		let psx = (p.x - camX) as I64
+		let psy = (p.y - camY) as I64
+		DrawRunnerSprite(
+			var canvas,
+			psx,
+			psy,
+			p.facing,
+			AnimStateId(p.animState),
+			p.runPhase,
+			p.squashX,
+			p.squashY,
+			p.hasBlaster,
+			false,
+			p.invulnTimer > INVULN_FRAMES - 6
+		)
+	}
+
+	// Projectiles
+	let projectiles = st.projectiles
+	let projLen = projectiles.Len()
+	i = 0
+	for i < projLen {
+		let pr = projectiles[i]
+		if pr.active {
+			let px = (pr.x - camX) as I64
+			let py = (pr.y - camY) as I64
+			if pr.fromPlayer {
+				canvas.FillCircleAA(px as F64, py as F64, pr.radius + 2.5, 0x22D3EE55u32)
+				canvas.FillRoundedRect(px - 5, py - 2, 10, 4, 2, COL_BOLT_CYAN)
+				canvas.FillRect(px - 3, py - 1, 6, 2, COL_HERO_WHITE)
+			} else {
+				canvas.FillCircleAA(px as F64, py as F64, pr.radius + 2.0, 0xF472B666u32)
+				canvas.FillCircle(px, py, pr.radius as I64, COL_ORB_MAGENTA)
+				canvas.FillCircle(px - 1, py - 1, 2, COL_HERO_WHITE)
+			}
+		}
+		i += 1
+	}
+
+	// Particles
+	let particles = st.particles
+	let partLen = particles.Len()
+	i = 0
+	for i < partLen {
+		let pt = particles[i]
+		if pt.active {
+			let px = (pt.x - camX) as I64
+			let py = (pt.y - camY) as I64
+			canvas.FillRect(px, py, pt.size, pt.size, pt.color)
+		}
+		i += 1
+	}
+}
+
+fun RenderWorldImpl(
+	var canvas: draw2d.CanvasRgba,
+	lvl: LevelData,
+	st: GameState,
+	ghostTrail: Slice[GhostPose],
+	showGhost: Bool,
+	backdrop: Slice[U32]
+) {
+	let frame = st.frameIndex
+	let shakeX = if st.shakeTimer > 0 {
+		if frame % 2 == 0 { 2.0 } else { -2.0 }
+	} else {
+		0.0
+	}
+	let shakeY = if st.shakeTimer > 0 {
+		if frame % 3 == 0 { 1.0 } else { -1.0 }
+	} else {
+		0.0
+	}
+	let camX = st.camX + shakeX
+	let camY = st.camY + shakeY
+	DrawSkyBandsAndLayers(var canvas, camX, frame, backdrop)
+	RenderWorldBody(var canvas, lvl, st, ghostTrail, showGhost, camX, camY, frame)
+}
+
+pub fun RenderWorldWithBackdrop(
+	wr: WorldRenderer,
+	var canvas: draw2d.CanvasRgba,
+	lvl: LevelData,
+	st: GameState,
+	ghostTrail: Slice[GhostPose],
+	showGhost: Bool
+) {
+	RenderWorldImpl(var canvas, lvl, st, ghostTrail, showGhost, wr.skyBackdrop.AsSlice())
+}
+
+pub fun RenderWorld(
+	var canvas: draw2d.CanvasRgba,
+	lvl: LevelData,
+	st: GameState,
+	ghostTrail: Slice[GhostPose],
+	showGhost: Bool
+) {
+	let empty: List[U32] = []
+	RenderWorldImpl(var canvas, lvl, st, ghostTrail, showGhost, empty.AsSlice())
+}

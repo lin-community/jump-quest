@@ -1,0 +1,200 @@
+//! Fixed simulation constants, physics tuning, deterministic PRNG/hash helpers,
+//! and Sky Citadel / MidnightDark RGBA8888 palette tokens.
+//! Pure Lin: zero FFI, zero OS clocks, zero IO.
+
+pub const VIEW_W: I64 = 640
+pub const VIEW_H: I64 = 360
+pub const TILE_SIZE: I64 = 24
+pub const LEVEL_TILES_W: I64 = 120
+pub const LEVEL_TILES_H: I64 = 18
+pub const WORLD_W: F64 = 2880.0
+pub const WORLD_H: F64 = 432.0
+
+pub const FIXED_FPS: I64 = 60
+pub const FIXED_DT_SEC: F64 = 1.0 / 60.0
+pub const FIXED_DT_MS: F64 = 1000.0 / 60.0
+pub const DEMO_FRAMES: I64 = 600
+pub const DEMO_SEED: U64 = 0x4A55_4D50_2026_0001u64
+
+pub const AUDIO_SAMPLE_RATE: I64 = 44100
+pub const AUDIO_CHANNELS: I64 = 2
+pub const AUDIO_FRAMES_PER_TICK: I64 = 735
+pub const AUDIO_MAX_VOICES: I64 = 24
+
+// Player physics & platformer feel tuning (px, px/s, frames at 60 Hz)
+pub const PLAYER_W: F64 = 14.0
+pub const PLAYER_H: F64 = 20.0
+pub const MOVE_SPEED: F64 = 148.0
+pub const GROUND_ACCEL: F64 = 1150.0
+pub const AIR_ACCEL: F64 = 820.0
+pub const GROUND_FRICTION: F64 = 1050.0
+pub const AIR_DRAG: F64 = 140.0
+pub const GRAVITY: F64 = 780.0
+pub const MAX_FALL_SPEED: F64 = 380.0
+pub const JUMP_VELOCITY: F64 = -298.0
+pub const JUMP_CUT_MULT: F64 = 0.48
+pub const COYOTE_FRAMES: I64 = 6
+pub const JUMP_BUFFER_FRAMES: I64 = 7
+pub const DROP_THROUGH_FRAMES: I64 = 10
+pub const INVULN_FRAMES: I64 = 54
+pub const PLAYER_MAX_HP: I64 = 5
+pub const BLASTER_COOLDOWN: I64 = 9
+pub const PLAYER_PROJ_SPEED: F64 = 315.0
+pub const ENEMY_PROJ_SPEED: F64 = 135.0
+pub const BOSS_MAX_HP: I64 = 12
+pub const BOSS_TRIGGER_X: F64 = 2090.0
+pub const BOSS_ARENA_MIN_X: F64 = 2088.0
+pub const BOSS_ARENA_MAX_X: F64 = 2856.0
+pub const MAX_PARTICLES: I64 = 96
+pub const MAX_PROJECTILES: I64 = 64
+pub const GHOST_TRAIL_LEN: I64 = 12
+
+// Original Sky Citadel twilight palette + MidnightDark HUD tokens (RGBA8888)
+pub const COL_SKY_TOP: U32 = 0x0E1B33FFu32
+pub const COL_SKY_MID_1: U32 = 0x172B4DFFu32
+pub const COL_SKY_MID_2: U32 = 0x26436BFFu32
+pub const COL_SKY_HORIZON: U32 = 0x5E5475FFu32
+pub const COL_SKY_GLOW: U32 = 0xC97D5DFFu32
+pub const COL_SUN_CORE: U32 = 0xFDE68AFFu32
+pub const COL_SUN_RING: U32 = 0xF59E0B88u32
+pub const COL_STAR: U32 = 0xE2E8F0CCu32
+pub const COL_CLOUD: U32 = 0xCBD5E166u32
+pub const COL_HILL_FAR: U32 = 0x1A2642FFu32
+pub const COL_HILL_MID: U32 = 0x20314FFFu32
+pub const COL_ARCH_STONE: U32 = 0x293B57FFu32
+
+// Tiles
+pub const COL_STONE_BASE: U32 = 0x334155FFu32
+pub const COL_STONE_DARK: U32 = 0x1E293BFFu32
+pub const COL_STONE_LIGHT: U32 = 0x475569FFu32
+pub const COL_MOSS_TOP: U32 = 0x10B981FFu32
+pub const COL_MOSS_DARK: U32 = 0x059669FFu32
+pub const COL_MOSS_LIGHT: U32 = 0x34D399FFu32
+pub const COL_COPPER_BASE: U32 = 0xB45309FFu32
+pub const COL_COPPER_LIGHT: U32 = 0xD97706FFu32
+pub const COL_COPPER_DARK: U32 = 0x78350FFFu32
+pub const COL_CITADEL_WALL: U32 = 0x1E2A42FFu32
+pub const COL_BOSS_FLOOR: U32 = 0x3F2E4FFFu32
+pub const COL_BOSS_TRIM: U32 = 0xF472B6FFu32
+pub const COL_WOOD_PLANK: U32 = 0x92400EFFu32
+pub const COL_WOOD_TOP: U32 = 0xD97706FFu32
+pub const COL_ENERGY_BRIDGE: U32 = 0x22D3EEFFu32
+pub const COL_ENERGY_GLOW: U32 = 0x38BDF866u32
+
+// Characters & FX
+pub const COL_HERO_SUIT: U32 = 0x38BDF8FFu32
+pub const COL_HERO_DARK: U32 = 0x0284C7FFu32
+pub const COL_HERO_VISOR: U32 = 0xE0F2FEFFu32
+pub const COL_HERO_SCARF: U32 = 0xFB7185FFu32
+pub const COL_HERO_GOLD: U32 = 0xFBBF24FFu32
+pub const COL_HERO_WHITE: U32 = 0xFFFFFFFFu32
+pub const COL_GHOST_FILL: U32 = 0x22D3EE66u32
+pub const COL_GHOST_OUTLINE: U32 = 0x67E8F9CCu32
+pub const COL_GHOST_TRAIL: U32 = 0x22D3EE33u32
+pub const COL_GEM_CORE: U32 = 0xFDE047FFu32
+pub const COL_GEM_EDGE: U32 = 0xF59E0BFFu32
+pub const COL_GEM_SHINE: U32 = 0xFFFFFFFFu32
+pub const COL_HOPPER_BODY: U32 = 0x818CF8FFu32
+pub const COL_HOPPER_DARK: U32 = 0x4338CAFFu32
+pub const COL_HOVER_BODY: U32 = 0xF59E0BFFu32
+pub const COL_HOVER_CORE: U32 = 0xFB7185FFu32
+pub const COL_BOSS_ARMOR: U32 = 0x312E81FFu32
+pub const COL_BOSS_TRIM_GLOW: U32 = 0xA78BFAFFu32
+pub const COL_BOSS_CORE: U32 = 0xFB7185FFu32
+pub const COL_BOLT_CYAN: U32 = 0x22D3EEFFu32
+pub const COL_ORB_MAGENTA: U32 = 0xF472B6FFu32
+pub const COL_BEACON_GREEN: U32 = 0x34D399FFu32
+
+// HUD Design Tokens (Spec 21b MidnightDark)
+pub const COL_BG_DEEP: U32 = 0x0B1220FFu32
+pub const COL_SURFACE_PANEL: U32 = 0x0F172AD8u32
+pub const COL_BORDER: U32 = 0x1E293BFFu32
+pub const COL_PRIMARY_CYAN: U32 = 0x38BDF8FFu32
+pub const COL_ACCENT_GLOW: U32 = 0x22D3EEFFu32
+pub const COL_TEXT_PRIMARY: U32 = 0xF1F5F9FFu32
+pub const COL_TEXT_MUTED: U32 = 0x94A3B8FFu32
+pub const COL_SUCCESS: U32 = 0x34D399FFu32
+pub const COL_WARN: U32 = 0xFBBF24FFu32
+pub const COL_DANGER: U32 = 0xFB7185FFu32
+
+pub const HUD_BAR_W: I64 = VIEW_W
+pub const HUD_BAR_H: I64 = 40
+
+// Virtual replay input key bitmask / key codes
+pub const ACT_KEY_LEFT: I32 = 65
+pub const ACT_KEY_RIGHT: I32 = 68
+pub const ACT_KEY_JUMP: I32 = 32
+pub const ACT_KEY_DOWN: I32 = 83
+pub const ACT_KEY_FIRE: I32 = 74
+pub const ACT_KEY_GHOST: I32 = 71
+pub const ACT_KEY_MUTE: I32 = 77
+pub const ACT_KEY_PAUSE: I32 = 80
+
+@NoGC
+pub fun ClampF64(v: F64, lo: F64, hi: F64) -> F64 {
+	if v < lo {
+		lo
+	} else if v > hi {
+		hi
+	} else {
+		v
+	}
+}
+
+@NoGC
+pub fun AbsF64(v: F64) -> F64 {
+	if v < 0.0 { -v } else { v }
+}
+
+@NoGC
+pub fun Quantize(v: F64, scale: F64) -> I64 {
+	let s = v * scale
+	if s >= 0.0 {
+		(s + 0.5) as I64
+	} else {
+		(s - 0.5) as I64
+	}
+}
+
+/// Deterministic SplitMix64 PRNG (zero OS entropy).
+pub struct SplitMix64 {
+	pub state: U64
+}
+
+def SplitMix64 {
+	pub fun New(seed: U64) -> SplitMix64 {
+		SplitMix64{ state: seed }
+	}
+
+	@NoGC
+	pub fun NextU64(var self) -> U64 {
+		self.state = self.state + 0x9E37_79B9_7F4A_7C15u64
+		var z = self.state
+		z = (z ^ (z >> 30u64)) * 0xBF58_476D_1CE4_E5B9u64
+		z = (z ^ (z >> 27u64)) * 0x94D0_49BB_1331_11EBu64
+		z ^ (z >> 31u64)
+	}
+
+	@NoGC
+	pub fun RangeF64(var self, lo: F64, hi: F64) -> F64 {
+		let u = (self.NextU64() >> 11u64) as F64 / 9007199254740992.0
+		lo + (hi - lo) * u
+	}
+}
+
+@NoGC
+pub fun HashMixU64(h: U64, v: U64) -> U64 {
+	var x = h
+	x = (x ^ v) * 0x1000_0000_01B3u64
+	x
+}
+
+@NoGC
+pub fun HashMixI64(h: U64, v: I64) -> U64 {
+	HashMixU64(h, v as U64)
+}
+
+@NoGC
+pub fun HashInit() -> U64 {
+	0xCBF2_9CE4_8422_2325u64
+}

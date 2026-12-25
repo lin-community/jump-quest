@@ -1,0 +1,85 @@
+//! Tilemap loader and collision/layer query helpers backed by `tilemap@0.1.2`.
+
+import tilemap
+
+pub struct LevelData {
+	pub map: tilemap.TileMap
+	pub solidLayer: I64
+	pub onewayLayer: I64
+	pub decorLayer: I64
+	pub spawnX: F64
+	pub spawnY: F64
+	pub bossSpawnX: F64
+	pub bossSpawnY: F64
+	pub beaconX: F64
+	pub beaconY: F64
+}
+
+pub fun LoadLevel(jsonSrc: String) -> LevelData ! String {
+	let tm = match tilemap.TileMap.Parse(jsonSrc) {
+		.Ok(m) => m
+		.Err(e) => return .Err("tilemap parse failed: " + e.ToString())
+	}
+	let solidIdx = match tm.LayerIndex("solid") {
+		.Some(i) => i
+		.None => return .Err("tilemap missing 'solid' layer")
+	}
+	let onewayIdx = tm.LayerIndex("oneway") ?? -1
+	let decorIdx = tm.LayerIndex("decor") ?? -1
+
+	var spawnX = 72.0
+	var spawnY = 312.0
+	var bossSpawnX = 2664.0
+	var bossSpawnY = 240.0
+	var beaconX = 2784.0
+	var beaconY = 312.0
+
+	let objs = tm.Objects()
+	var i: I64 = 0
+	for i < objs.Len() {
+		let o = objs[i]
+		if o.name == "player_spawn" {
+			spawnX = o.x + 4.0
+			spawnY = o.y + 4.0
+		} else if o.name == "boss_spawn" {
+			bossSpawnX = o.x
+			bossSpawnY = o.y
+		} else if o.name == "exit_beacon" {
+			beaconX = o.x
+			beaconY = o.y
+		}
+		i += 1
+	}
+
+	.Ok(LevelData{
+		map: tm
+		solidLayer: solidIdx
+		onewayLayer: onewayIdx
+		decorLayer: decorIdx
+		spawnX: spawnX
+		spawnY: spawnY
+		bossSpawnX: bossSpawnX
+		bossSpawnY: bossSpawnY
+		beaconX: beaconX
+		beaconY: beaconY
+	})
+}
+
+@NoGC
+pub fun IsSolidTile(lvl: LevelData, tx: I64, ty: I64) -> Bool {
+	if tx < 0 || ty < 0 || tx >= lvl.map.width || ty >= lvl.map.height {
+		return tx < 0 || tx >= lvl.map.width
+	}
+	lvl.map.TileAtIndex(lvl.solidLayer, tx, ty) != 0
+}
+
+@NoGC
+pub fun IsOneWayTile(lvl: LevelData, tx: I64, ty: I64) -> Bool {
+	if lvl.onewayLayer < 0 {
+		return false
+	}
+	if tx < 0 || ty < 0 || tx >= lvl.map.width || ty >= lvl.map.height {
+		return false
+	}
+	lvl.map.TileAtIndex(lvl.onewayLayer, tx, ty) != 0
+}

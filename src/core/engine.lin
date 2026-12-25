@@ -1,0 +1,303 @@
+//! Fixed 60 Hz JumpQuest engine uniting `tilemap`, `anim`, `draw2d`, `gui`,
+//! `font`/`text`, `audio`/`audio_mixer`, `input`, and `replay` (with Ghost Replay overlay).
+//! Pure Lin: zero FFI, zero OS clocks, zero IO.
+
+import anim
+import draw2d
+import gui
+import input
+import replay
+
+pub struct GameEngine {
+	pub level: LevelData
+	pub state: GameState
+	pub settings: SimSettings
+	pub inputState: ^input.InputState
+	pub audioBank: ChiptuneBank
+	pub canvas: draw2d.CanvasRgba
+	pub worldRenderer: WorldRenderer
+	pub textRenderer: HudTextRenderer
+	pub hudPanel: HudGuiPanel
+	pub recorder: ^replay.ReplayRecorder
+	pub ghostPlayer: ?^replay.ReplayPlayer
+	pub ghostState: ?GameState
+	pub ghostInput: ^input.InputState
+	pub ghostTrail: List[GhostPose]
+	pub jumpTween: anim.Tween
+	pub landTween: anim.Tween
+	pub lastAudio: List[F32]
+}
+
+fun MakeInputMap() -> ^input.InputMap {
+	let im = input.InputMap.New()
+	_ = im.BindKey("left", ACT_KEY_LEFT)
+	_ = im.BindKey("left", input.KEY_LEFT)
+	_ = im.BindKey("right", ACT_KEY_RIGHT)
+	_ = im.BindKey("right", input.KEY_RIGHT)
+	_ = im.BindKey("jump", ACT_KEY_JUMP)
+	_ = im.BindKey("jump", input.KEY_W)
+	_ = im.BindKey("jump", input.KEY_UP)
+	_ = im.BindKey("down", ACT_KEY_DOWN)
+	_ = im.BindKey("down", input.KEY_S)
+	_ = im.BindKey("down", input.KEY_DOWN)
+	_ = im.BindKey("fire", ACT_KEY_FIRE)
+	_ = im.BindKey("fire", input.KEY_Z)
+	_ = im.BindKey("fire", input.KEY_X)
+	_ = im.BindKey("fire", input.KEY_F)
+	_ = im.BindKey("ghost", ACT_KEY_GHOST)
+	_ = im.BindKey("mute", ACT_KEY_MUTE)
+	_ = im.BindKey("pause", ACT_KEY_PAUSE)
+	im
+}
+
+def GameEngine {
+	pub fun New(seed: U64, levelJson: String, fontTtf: Slice[U8]) -> GameEngine ! String {
+		let lvl = try LoadLevel(levelJson)
+		let bank = try NewChiptuneBank()
+		let tr = try NewHudTextRenderer(fontTtf)
+		let im = MakeInputMap()
+		let gim = MakeInputMap()
+		let jt = match anim.Tween.New(0.78, 1.0, 180.0, .BackOut, .Once) {
+			.Ok(t) => t
+			.Err(e) => return .Err("anim tween: " + e.ToString())
+		}
+		let lt = match anim.Tween.New(1.22, 1.0, 140.0, .CubicOut, .Once) {
+			.Ok(t) => t
+			.Err(e) => return .Err("anim tween: " + e.ToString())
+		}
+		.Ok(GameEngine{
+			level: lvl
+			state: BuildInitialState(seed, lvl)
+			settings: SimSettings{}
+			inputState: input.InputState.New(im)
+			audioBank: bank
+			canvas: draw2d.CanvasRgba.NewFilled(VIEW_W, VIEW_H, COL_SKY_TOP)
+			worldRenderer: NewWorldRenderer()
+			textRenderer: tr
+			hudPanel: NewHudGuiPanel()
+			recorder: replay.ReplayRecorder.New(seed)
+			ghostPlayer: .None
+			ghostState: .None
+			ghostInput: input.InputState.New(gim)
+			ghostTrail: []
+			jumpTween: jt
+			landTween: lt
+			lastAudio: List[F32].WithCapacity(AUDIO_FRAMES_PER_TICK * AUDIO_CHANNELS)
+		})
+	}
+
+	/// Loads a Ghost Replay LREP stream that renders as a translucent shadow runner.
+	pub fun AttachGhostReplay(var self, lrepBytes: Slice[U8]) -> Unit ! String {
+		let gp = match replay.ReplayPlayer.FromBytes(lrepBytes) {
+			.Ok(p) => p
+			.Err(e) => return .Err("ghost replay decode failed: " + e.ToString())
+		}
+		self.ghostPlayer = .Some(gp)
+		self.ghostState = .Some(BuildInitialState(gp.Seed(), self.level))
+		self.ghostInput = input.InputState.New(MakeInputMap())
+		self.ghostTrail.Clear()
+		self.settings.showGhost = true
+		.Ok(.())
+	}
+
+	/// Optionally advances the Ghost Replay shadow runner by `frames` steps so it leads ahead visually.
+	pub fun PreAdvanceGhost(var self, frames: I64) {
+		var f: I64 = 0
+		for f < frames {
+			self.StepGhostOnce()
+			f += 1
+		}
+	}
+
+	pub fun WarpToBossArena(var self) {
+		self.state.player.x = BOSS_ARENA_MIN_X + 64.0
+		self.state.player.y = 280.0
+		self.state.player.vx = 0.0
+		self.state.player.vy = 0.0
+		self.state.player.hasBlaster = true
+		self.state.boss.active = true
+		self.state.boss.defeated = false
+		self.state.camX = BOSS_ARENA_MIN_X - 8.0
+	}
+
+	pub fun FeedInput(var self, ev: input.InputEvent) {
+		self.inputState.Feed(ev)
+		if self.settings.recording {
+			_ = self.recorder.RecordEvent(ev)
+		}
+	}
+
+	fun StepGhostOnce(var self) {
+		match self.ghostPlayer {
+			.Some(gp) => {
+				if !gp.IsDone() {
+					_ = gp.StepAndFeed(self.ghostInput)
+					match self.ghostState {
+						.Some(gs0) => {
+							var gs = gs0
+							var gEvs: List[I64] = []
+							StepSimulation(
+								var gs,
+								self.level,
+								self.ghostInput.Down("left"),
+								self.ghostInput.Down("right"),
+								self.ghostInput.Down("jump"),
+								self.ghostInput.Down("down"),
+								self.ghostInput.Down("fire"),
+								var gEvs
+							)
+							self.ghostState = .Some(gs)
+							let pose = GhostPose{
+								x: gs.player.x
+								y: gs.player.y
+								facing: gs.player.facing
+								animId: AnimStateId(gs.player.animState)
+								frameIndex: gs.frameIndex
+								valid: true
+							}
+							if self.ghostTrail.Len() >= GHOST_TRAIL_LEN {
+								let trimmed = List[GhostPose].WithCapacity(GHOST_TRAIL_LEN)
+								var ti: I64 = 1
+								for ti < self.ghostTrail.Len() {
+									trimmed.Push(self.ghostTrail[ti])
+									ti += 1
+								}
+								self.ghostTrail = trimmed
+							}
+							self.ghostTrail.Push(pose)
+						}
+						.None => {}
+					}
+					self.ghostInput.EndFrame()
+				}
+			}
+			.None => {}
+		}
+	}
+
+	pub fun Step(var self) {
+		let ghostHeld = self.inputState.Down("ghost")
+		let muteHeld = self.inputState.Down("mute")
+		let pauseHeld = self.inputState.Down("pause")
+		if ghostHeld && !self.state.prevGhostHeld {
+			self.settings.showGhost = !self.settings.showGhost
+		}
+		if muteHeld && !self.state.prevMuteHeld {
+			self.settings.muted = !self.settings.muted
+		}
+		if pauseHeld && !self.state.prevPauseHeld {
+			self.settings.paused = !self.settings.paused
+		}
+		self.state.prevGhostHeld = ghostHeld
+		self.state.prevMuteHeld = muteHeld
+		self.state.prevPauseHeld = pauseHeld
+
+		if !self.settings.paused {
+			var evs: List[I64] = []
+			StepSimulation(
+				var self.state,
+				self.level,
+				self.inputState.Down("left"),
+				self.inputState.Down("right"),
+				self.inputState.Down("jump"),
+				self.inputState.Down("down"),
+				self.inputState.Down("fire"),
+				var evs
+			)
+			var i: I64 = 0
+			for i < evs.Len() {
+				match evs[i] {
+					1 => PlaySfx(var self.audioBank, self.audioBank.jumpBuf, 0.55)
+					2 => PlaySfx(var self.audioBank, self.audioBank.landBuf, 0.40)
+					3 => PlaySfx(var self.audioBank, self.audioBank.gemBuf, 0.60)
+					4 => PlaySfx(var self.audioBank, self.audioBank.powerupBuf, 0.70)
+					5 => PlaySfx(var self.audioBank, self.audioBank.blasterBuf, 0.50)
+					6 => PlaySfx(var self.audioBank, self.audioBank.hitBuf, 0.65)
+					7 => PlaySfx(var self.audioBank, self.audioBank.bossHitBuf, 0.65)
+					8 => PlaySfx(var self.audioBank, self.audioBank.victoryBuf, 0.80)
+					_ => {}
+				}
+				i += 1
+			}
+			self.StepGhostOnce()
+			if self.settings.recording {
+				_ = self.recorder.CommitFrameWithHash(FIXED_DT_MS, self.StateHash())
+			}
+		}
+
+		MixFramePcm(var self.audioBank, self.settings.muted || self.settings.paused)
+		self.lastAudio = self.audioBank.lastPcm
+		self.inputState.EndFrame()
+	}
+
+	pub fun Render(var self, guiInput: gui.GuiInput) {
+		RenderWorldWithBackdrop(
+			self.worldRenderer,
+			var self.canvas,
+			self.level,
+			self.state,
+			self.ghostTrail.AsSlice(),
+			self.settings.showGhost
+		)
+		RenderHudOverlay(var self.hudPanel, var self.textRenderer, var self.canvas, self.Telemetry(), guiInput)
+	}
+
+	pub fun RenderDefault(var self) {
+		self.Render(gui.GuiInput.New())
+	}
+
+	pub fun Pixels(self) -> List[U32] {
+		self.canvas.Pixels()
+	}
+
+	pub fun StateHash(self) -> U64 {
+		ComputeStateHash(self.state)
+	}
+
+	pub fun Telemetry(self) -> FrameTelemetry {
+		var aliveEnemies: I64 = 0
+		var i: I64 = 0
+		for i < self.state.enemies.Len() {
+			if self.state.enemies[i].alive {
+				aliveEnemies += 1
+			}
+			i += 1
+		}
+		var activeProj: I64 = 0
+		i = 0
+		for i < self.state.projectiles.Len() {
+			if self.state.projectiles[i].active {
+				activeProj += 1
+			}
+			i += 1
+		}
+		let gActive = match self.ghostState {
+			.Some(_) => self.settings.showGhost
+			.None => false
+		}
+		let gFrame = match self.ghostState {
+			.Some(gs) => gs.frameIndex
+			.None => 0
+		}
+		FrameTelemetry{
+			frameIndex: self.state.frameIndex
+			score: self.state.score
+			gemsCollected: self.state.gemsCollected
+			totalGems: self.state.totalGems
+			hp: self.state.player.hp
+			maxHp: self.state.player.maxHp
+			hasBlaster: self.state.player.hasBlaster
+			bossActive: self.state.boss.active
+			bossDefeated: self.state.boss.defeated
+			bossHp: self.state.boss.hp
+			bossMaxHp: self.state.boss.maxHp
+			victory: self.state.victory
+			coyoteActive: self.state.player.coyoteTimer > 0
+			ghostActive: gActive
+			ghostFrame: gFrame
+			activeEnemies: aliveEnemies
+			activeProjectiles: activeProj
+			stateHash: self.StateHash()
+		}
+	}
+}

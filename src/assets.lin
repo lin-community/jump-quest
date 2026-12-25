@@ -1,0 +1,9 @@
+//! Embedded offline assets (zero network downloads).
+//! - `assets/level_citadel.json`: 120x18 orthogonal Tiled JSON platformer + boss stage
+//! - `assets/hud_pixel.ttf`: self-authored Apache-2.0 pixel-block TrueType font (ASCII 0x20..0x7E)
+
+@Embed("assets/level_citadel.json")
+pub const LEVEL_CITADEL_JSON: String
+
+@Embed("assets/hud_pixel.ttf")
+pub const HUD_FONT_TTF: Slice[U8]

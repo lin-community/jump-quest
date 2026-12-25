@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JumpQuest · Lin 0.21.3 WASM Showcase</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <h1>JUMPQUEST</h1>
+        <span class="badge">Lin 0.21.3 · WASM</span>
+      </div>
+      <div class="stats" id="stats">
+        <span>FRAME <b id="stat-frame">0</b></span>
+        <span>SCORE <b id="stat-score">0</b></span>
+        <span>GEMS <b id="stat-gems">0</b></span>
+        <span>HASH <b id="stat-hash">0x0</b></span>
+      </div>
+    </header>
+
+    <section class="viewport-wrap">
+      <canvas id="game" width="640" height="360"></canvas>
+    </section>
+
+    <footer class="controls">
+      <div class="keys">
+        <span><kbd>A/D</kbd> Move</span>
+        <span><kbd>Space/W</kbd> Jump</span>
+        <span><kbd>S+Space</kbd> Drop</span>
+        <span><kbd>J/Z</kbd> Blaster</span>
+        <span><kbd>G</kbd> Ghost</span>
+        <span><kbd>M</kbd> Mute</span>
+        <span><kbd>P</kbd> Pause</span>
+      </div>
+      <div class="actions">
+        <button id="btn-audio">Enable Audio</button>
+        <button id="btn-boss">Boss Arena</button>
+        <button id="btn-reset">Reset</button>
+      </div>
+    </footer>
+  </main>
+  <script type="module" src="./host.mjs"></script>
+</body>
+</html>

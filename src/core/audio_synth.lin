@@ -1,0 +1,269 @@
+//! Procedural 8-bit chiptune SFX and looping BGM synthesis via `audio` + `audio_mixer`.
+//! Zero external audio files, zero OS sound-card dependencies.
+
+import audio
+import audio_mixer
+import core.math
+
+pub struct ChiptuneBank {
+	pub mixer: audio_mixer.Mixer
+	pub jumpBuf: audio.AudioBuffer
+	pub landBuf: audio.AudioBuffer
+	pub gemBuf: audio.AudioBuffer
+	pub powerupBuf: audio.AudioBuffer
+	pub blasterBuf: audio.AudioBuffer
+	pub hitBuf: audio.AudioBuffer
+	pub bossHitBuf: audio.AudioBuffer
+	pub victoryBuf: audio.AudioBuffer
+	pub bgmBuf: audio.AudioBuffer
+	pub bgmVoice: I64
+	pub lastPcm: List[F32]
+}
+
+@NoGC
+fun Square(phase: F64, duty: F64) -> F64 {
+	let frac = phase - math.Floor(phase)
+	if frac < duty { 1.0 } else { -1.0 }
+}
+
+@NoGC
+fun Triangle(phase: F64) -> F64 {
+	let frac = phase - math.Floor(phase)
+	if frac < 0.5 {
+		4.0 * frac - 1.0
+	} else {
+		3.0 - 4.0 * frac
+	}
+}
+
+fun MakeMonoBuf(name: String, samples: List[F64]) -> audio.AudioBuffer ! String {
+	match audio.NewBuffer(AUDIO_SAMPLE_RATE, 1, samples) {
+		.Ok(b) => .Ok(b)
+		.Err(e) => .Err(name + ": " + e.ToString())
+	}
+}
+
+fun SynthJump() -> audio.AudioBuffer ! String {
+	let n: I64 = 5200
+	let samples = List[F64].WithCapacity(n)
+	var phase = 0.0
+	var i: I64 = 0
+	for i < n {
+		let t = i as F64 / n as F64
+		let freq = 240.0 + 460.0 * t
+		phase = phase + freq / AUDIO_SAMPLE_RATE as F64
+		let env = (1.0 - t) * 0.28
+		samples.Push(Square(phase, 0.25) * env)
+		i += 1
+	}
+	MakeMonoBuf("jump", samples)
+}
+
+fun SynthLand() -> audio.AudioBuffer ! String {
+	let n: I64 = 1800
+	let samples = List[F64].WithCapacity(n)
+	var rng = SplitMix64.New(0x8B17_0001u64)
+	var i: I64 = 0
+	for i < n {
+		let t = i as F64 / n as F64
+		let env = (1.0 - t) * (1.0 - t) * 0.18
+		let thud = math.Sin(6.283185307179586 * (130.0 - 70.0 * t) * i as F64 / AUDIO_SAMPLE_RATE as F64)
+		let grit = rng.RangeF64(-0.5, 0.5)
+		samples.Push((thud * 0.7 + grit * 0.3) * env)
+		i += 1
+	}
+	MakeMonoBuf("land", samples)
+}
+
+fun SynthGem() -> audio.AudioBuffer ! String {
+	let n: I64 = 4800
+	let samples = List[F64].WithCapacity(n)
+	var phase = 0.0
+	var i: I64 = 0
+	for i < n {
+		let t = i as F64 / n as F64
+		let freq = if t < 0.32 { 659.25 } else { 987.77 }
+		phase = phase + freq / AUDIO_SAMPLE_RATE as F64
+		let env = (1.0 - t) * 0.26
+		samples.Push((Square(phase, 0.5) * 0.55 + Triangle(phase) * 0.45) * env)
+		i += 1
+	}
+	MakeMonoBuf("gem", samples)
+}
+
+fun SynthPowerup() -> audio.AudioBuffer ! String {
+	let n: I64 = 14000
+	let samples = List[F64].WithCapacity(n)
+	var phase = 0.0
+	var i: I64 = 0
+	for i < n {
+		let t = i as F64 / n as F64
+		let freq = if t < 0.25 {
+			392.0
+		} else if t < 0.5 {
+			523.25
+		} else if t < 0.75 {
+			659.25
+		} else {
+			783.99
+		}
+		phase = phase + freq / AUDIO_SAMPLE_RATE as F64
+		let env = (1.0 - t * 0.7) * 0.28
+		samples.Push(Square(phase, 0.25) * env)
+		i += 1
+	}
+	MakeMonoBuf("powerup", samples)
+}
+
+fun SynthBlaster() -> audio.AudioBuffer ! String {
+	let n: I64 = 3200
+	let samples = List[F64].WithCapacity(n)
+	var phase = 0.0
+	var i: I64 = 0
+	for i < n {
+		let t = i as F64 / n as F64
+		let freq = 1040.0 - 720.0 * t
+		phase = phase + freq / AUDIO_SAMPLE_RATE as F64
+		let env = (1.0 - t) * (1.0 - t) * 0.25
+		samples.Push(Square(phase, 0.125) * env)
+		i += 1
+	}
+	MakeMonoBuf("blaster", samples)
+}
+
+fun SynthHit() -> audio.AudioBuffer ! String {
+	let n: I64 = 4200
+	let samples = List[F64].WithCapacity(n)
+	var rng = SplitMix64.New(0x8B17_0009u64)
+	var i: I64 = 0
+	for i < n {
+		let t = i as F64 / n as F64
+		let env = (1.0 - t) * 0.28
+		let nse = rng.RangeF64(-1.0, 1.0)
+		samples.Push(nse * env)
+		i += 1
+	}
+	MakeMonoBuf("hit", samples)
+}
+
+fun SynthBossHit() -> audio.AudioBuffer ! String {
+	let n: I64 = 3600
+	let samples = List[F64].WithCapacity(n)
+	var phase = 0.0
+	var i: I64 = 0
+	for i < n {
+		let t = i as F64 / n as F64
+		let freq = 220.0 - 110.0 * t
+		phase = phase + freq / AUDIO_SAMPLE_RATE as F64
+		let env = (1.0 - t) * 0.30
+		samples.Push((Square(phase, 0.5) * 0.6 + Triangle(phase * 0.5) * 0.4) * env)
+		i += 1
+	}
+	MakeMonoBuf("bossHit", samples)
+}
+
+fun SynthVictory() -> audio.AudioBuffer ! String {
+	let n: I64 = 24000
+	let samples = List[F64].WithCapacity(n)
+	var phase = 0.0
+	var i: I64 = 0
+	for i < n {
+		let t = i as F64 / n as F64
+		let freq = if t < 0.18 {
+			523.25
+		} else if t < 0.36 {
+			659.25
+		} else if t < 0.54 {
+			783.99
+		} else {
+			1046.50
+		}
+		phase = phase + freq / AUDIO_SAMPLE_RATE as F64
+		let env = (1.0 - t * 0.6) * 0.28
+		samples.Push((Square(phase, 0.25) * 0.5 + Triangle(phase * 0.5) * 0.5) * env)
+		i += 1
+	}
+	MakeMonoBuf("victory", samples)
+}
+
+/// Generates a compact 4-second looping original 8-bit sky-citadel chiptune BGM.
+fun SynthBgmLoop() -> audio.AudioBuffer ! String {
+	let sr = AUDIO_SAMPLE_RATE
+	let steps: I64 = 16
+	let stepFrames = sr / 4 // 16 eighth-notes = 4.0s
+	let total = steps * stepFrames
+	let samples = List[F64].WithCapacity(total)
+	let leadFreqs: List[F64] = [
+		293.66, 349.23, 440.00, 523.25, 440.00, 349.23, 392.00, 349.23, 329.63, 392.00, 493.88,
+		587.33, 523.25, 440.00, 392.00, 329.63
+	]
+	let bassFreqs: List[F64] = [
+		146.83, 146.83, 116.54, 116.54, 130.81, 130.81, 110.00, 110.00, 146.83, 146.83, 116.54,
+		116.54, 130.81, 130.81, 164.81, 110.00
+	]
+	var leadPhase = 0.0
+	var bassPhase = 0.0
+	var s: I64 = 0
+	for s < steps {
+		let lf = leadFreqs[s]
+		let bf = bassFreqs[s]
+		var j: I64 = 0
+		for j < stepFrames {
+			let lt = j as F64 / stepFrames as F64
+			leadPhase = leadPhase + lf / sr as F64
+			bassPhase = bassPhase + bf / sr as F64
+			let lEnv = (1.0 - lt * 0.65) * 0.075
+			let bEnv = (1.0 - lt * 0.45) * 0.095
+			let val = Square(leadPhase, 0.25) * lEnv + Triangle(bassPhase) * bEnv
+			samples.Push(val)
+			j += 1
+		}
+		s += 1
+	}
+	MakeMonoBuf("bgm", samples)
+}
+
+pub fun NewChiptuneBank() -> ChiptuneBank ! String {
+	let fmt = audio_mixer.MixerFormat.Stereo(AUDIO_SAMPLE_RATE)
+	let limits = audio_mixer.MixerLimits{ maxVoices: AUDIO_MAX_VOICES; maxFramesPerMix: 4096 }
+	var mixer = match audio_mixer.Mixer.New(fmt, limits) {
+		.Ok(m) => m
+		.Err(e) => return .Err("mixer init: " + e.ToString())
+	}
+	mixer.SetSoftClip(true)
+	mixer.SetMasterVolume(0.70)
+
+	let bgm = try SynthBgmLoop()
+	let bgmVoice = match mixer.Play(bgm, audio_mixer.PlayOptions{ volume: 0.65; looping: true }) {
+		.Ok(v) => v
+		.Err(_) => -1
+	}
+
+	let bank = ChiptuneBank{
+		mixer: mixer
+		jumpBuf: try SynthJump()
+		landBuf: try SynthLand()
+		gemBuf: try SynthGem()
+		powerupBuf: try SynthPowerup()
+		blasterBuf: try SynthBlaster()
+		hitBuf: try SynthHit()
+		bossHitBuf: try SynthBossHit()
+		victoryBuf: try SynthVictory()
+		bgmBuf: bgm
+		bgmVoice: bgmVoice
+		lastPcm: List[F32].WithCapacity(AUDIO_FRAMES_PER_TICK * AUDIO_CHANNELS)
+	}
+	.Ok(bank)
+}
+
+pub fun PlaySfx(var bank: ChiptuneBank, buf: audio.AudioBuffer, vol: F64) {
+	if bank.mixer.ActiveVoices() >= AUDIO_MAX_VOICES - 1 {
+		return
+	}
+	_ = bank.mixer.Play(buf, audio_mixer.PlayOptions{ volume: vol; looping: false })
+}
+
+pub fun MixFramePcm(var bank: ChiptuneBank, muted: Bool) {
+	bank.mixer.SetMasterVolume(if muted { 0.0 } else { 0.70 })
+	bank.lastPcm = bank.mixer.Mix(AUDIO_FRAMES_PER_TICK)
+}
