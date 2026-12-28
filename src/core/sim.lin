@@ -230,7 +230,7 @@ pub fun StepSimulation(
 	jumpHeld: Bool,
 	downHeld: Bool,
 	fireHeld: Bool,
-	var sfxEvents: List[I64]
+	var sfxEvents: List[I64],
 ) {
 	let dt = FIXED_DT_SEC
 	let jumpPressed = jumpHeld && !st.prevJumpHeld

@@ -10,7 +10,7 @@ fun StepEntitiesAndBoss(
 	prevBottom: F64,
 	dt: F64,
 	ts: F64,
-	var sfxEvents: List[I64]
+	var sfxEvents: List[I64],
 ) {
 	var i: I64 = 0
 	for i < st.gems.Len() {
@@ -25,7 +25,7 @@ fun StepEntitiesAndBoss(
 					st.gems[i].x - 7.0,
 					st.gems[i].y - 7.0,
 					14.0,
-					14.0
+					14.0,
 				) {
 				st.gems[i].collected = true
 				st.gemsCollected += 1
@@ -49,7 +49,7 @@ fun StepEntitiesAndBoss(
 					st.pickups[i].x - 10.0,
 					st.pickups[i].y - 10.0,
 					20.0,
-					20.0
+					20.0,
 				) {
 				st.pickups[i].collected = true
 				st.player.hasBlaster = true
@@ -165,7 +165,7 @@ fun StepEntitiesAndBoss(
 							st.enemies[ei].x,
 							st.enemies[ei].y,
 							st.enemies[ei].w,
-							st.enemies[ei].h
+							st.enemies[ei].h,
 						) {
 						st.enemies[ei].hp -= 1
 						st.enemies[ei].hitFlash = 6
@@ -189,7 +189,7 @@ fun StepEntitiesAndBoss(
 						st.boss.x,
 						st.boss.y,
 						st.boss.w,
-						st.boss.h
+						st.boss.h,
 					) {
 					st.boss.hp -= 1
 					st.boss.hitFlash = 6
@@ -215,7 +215,7 @@ fun StepEntitiesAndBoss(
 					st.player.x,
 					st.player.y,
 					st.player.w,
-					st.player.h
+					st.player.h,
 				) {
 				pr.active = false
 				if st.player.hp > 1 {
@@ -239,7 +239,7 @@ fun StepEntitiesAndBoss(
 			st.beaconX - 8.0,
 			st.beaconY - 32.0,
 			32.0,
-			56.0
+			56.0,
 		) {
 		st.victory = true
 		st.score += 500

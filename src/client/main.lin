@@ -4,7 +4,7 @@
 import gui
 import src
 import src.core
-import std.alloc
+import core.alloc
 
 const W: I64 = 640
 const H: I64 = 360

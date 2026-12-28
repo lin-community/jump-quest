@@ -144,7 +144,7 @@ def GameEngine {
 								self.ghostInput.Down("jump"),
 								self.ghostInput.Down("down"),
 								self.ghostInput.Down("fire"),
-								var gEvs
+								var gEvs,
 							)
 							self.ghostState = .Some(gs)
 							let pose = GhostPose{
@@ -202,7 +202,7 @@ def GameEngine {
 				self.inputState.Down("jump"),
 				self.inputState.Down("down"),
 				self.inputState.Down("fire"),
-				var evs
+				var evs,
 			)
 			var i: I64 = 0
 			for i < evs.Len() {
@@ -237,7 +237,7 @@ def GameEngine {
 			self.level,
 			self.state,
 			self.ghostTrail.AsSlice(),
-			self.settings.showGhost
+			self.settings.showGhost,
 		)
 		RenderHudOverlay(var self.hudPanel, var self.textRenderer, var self.canvas, self.Telemetry(), guiInput)
 	}

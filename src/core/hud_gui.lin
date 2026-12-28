@@ -62,7 +62,7 @@ pub fun RenderHudOverlay(
 	var tr: HudTextRenderer,
 	var canvas: draw2d.CanvasRgba,
 	tel: FrameTelemetry,
-	guiInput: gui.GuiInput
+	guiInput: gui.GuiInput,
 ) {
 	// Hoist FrameTelemetry (>64B struct) fields to local scalars once
 	let score = tel.score
@@ -133,7 +133,7 @@ pub fun RenderHudOverlay(
 		22,
 		"GEMS " + gemsCollected.ToString() + "/" + totalGems.ToString(),
 		10.0,
-		COL_WARN
+		COL_WARN,
 	)
 
 	// Blaster status pill

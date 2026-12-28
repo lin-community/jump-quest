@@ -28,7 +28,7 @@ fun BenchStep600Frames(b: ^testing.Bench) {
 		.Ok(l) => l
 		.Err(msg) => panic ("bench level load failed: " + msg)
 	}
-	b.Iter(() => {
+	b.Iter { =>
 		var sfx: List[I64] = []
 		var st = core.BuildInitialState(core.DEMO_SEED, lvl)
 		var f: I64 = 0
@@ -40,7 +40,7 @@ fun BenchStep600Frames(b: ^testing.Bench) {
 			f += 1
 		}
 		b.Keep(core.ComputeStateHash(st))
-	})
+	}
 }
 
 @Bench
@@ -57,16 +57,16 @@ fun BenchRenderFrame640x360(b: ^testing.Bench) {
 		i += 1
 	}
 	let idle = gui.GuiInput.New()
-	b.Iter(() => {
+	b.Iter { =>
 		eng.Render(idle)
 		b.Keep(eng.canvas.GetPixel(320, 180))
-	})
+	}
 }
 
 @Bench
 fun BenchReplayVerify600Frames(b: ^testing.Bench) {
 	let lrep = MakeDemoReplayBytes()
-	b.Iter(() => {
+	b.Iter { =>
 		let player = match replay.ReplayPlayer.FromBytes(lrep.AsSlice()) {
 			.Ok(p) => p
 			.Err(e) => panic ("replay decode failed: " + e.ToString())
@@ -83,5 +83,5 @@ fun BenchReplayVerify600Frames(b: ^testing.Bench) {
 			}
 		}
 		b.Keep(frameCount + evTotal)
-	})
+	}
 }

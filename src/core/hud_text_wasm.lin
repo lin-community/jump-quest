@@ -44,7 +44,7 @@ pub fun DrawHudText(
 	y: I64,
 	msg: String,
 	emPx: F64,
-	color: U32
+	color: U32,
 ) {
 	let bytes = msg.Bytes()
 	var i: I64 = 0
@@ -63,7 +63,7 @@ pub fun DrawHudText(
 						bm.width,
 						bm.height,
 						bm.width,
-						color
+						color,
 					)
 				}
 				penX += if bm.advancePx > 0 {

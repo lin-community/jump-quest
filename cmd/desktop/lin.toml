@@ -1,7 +1,7 @@
 [package]
 name = "jump-quest-desktop"
 version = "0.1.0"
-lin = ">=0.21.3"
+lin = ">=0.22.0"
 entry = "src"
 description = "Native desktop window runner for jump-quest using window@0.1.0 (zero SDL)."
 description_zh = "jump-quest 的原生零 SDL 桌面窗口运行器，基于 window@0.1.0。"

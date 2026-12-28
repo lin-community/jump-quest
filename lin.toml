@@ -1,7 +1,7 @@
 [package]
 name = "jump-quest"
 version = "0.1.0"
-lin = ">=0.21.3"
+lin = ">=0.22.0"
 entry = "src"
 description = "Original 2D side-scrolling platformer with power-up blaster, mini-boss arena, chiptune audio, and deterministic Ghost Replay."
 description_zh = "原创 2D 横版平台跳跃与 Boss 弹幕演示：串联 11 个纯 Lin 游戏包，支持郊狼时间/跳跃缓冲、像素艺术渲染、8-bit 合成音效与确定性幽灵回放。"

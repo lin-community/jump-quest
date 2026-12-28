@@ -111,7 +111,7 @@ fun DrawRunnerSprite(
 	squashY: F64,
 	hasBlaster: Bool,
 	isGhost: Bool,
-	flashWhite: Bool
+	flashWhite: Bool,
 ) {
 	let bodyCol = if isGhost {
 		COL_GHOST_FILL
@@ -231,7 +231,7 @@ fun RenderWorldBody(
 	showGhost: Bool,
 	camX: F64,
 	camY: F64,
-	frame: I64
+	frame: I64,
 ) {
 	// Tilemap viewport culling via `tilemap.TileMap.VisibleRange` (hoist >64B fields out of inner loop)
 	let tmap = lvl.map
@@ -392,7 +392,7 @@ fun RenderWorldBody(
 						1.0,
 						false,
 						true,
-						false
+						false,
 					)
 				} else {
 					canvas.BlendRect(gsx + 4, gsy + 6, 6, 8, COL_GHOST_TRAIL)
@@ -418,7 +418,7 @@ fun RenderWorldBody(
 			p.squashY,
 			p.hasBlaster,
 			false,
-			p.invulnTimer > INVULN_FRAMES - 6
+			p.invulnTimer > INVULN_FRAMES - 6,
 		)
 	}
 
@@ -465,7 +465,7 @@ fun RenderWorldImpl(
 	st: GameState,
 	ghostTrail: Slice[GhostPose],
 	showGhost: Bool,
-	backdrop: Slice[U32]
+	backdrop: Slice[U32],
 ) {
 	let frame = st.frameIndex
 	let shakeX = if st.shakeTimer > 0 {
@@ -490,7 +490,7 @@ pub fun RenderWorldWithBackdrop(
 	lvl: LevelData,
 	st: GameState,
 	ghostTrail: Slice[GhostPose],
-	showGhost: Bool
+	showGhost: Bool,
 ) {
 	RenderWorldImpl(var canvas, lvl, st, ghostTrail, showGhost, wr.skyBackdrop.AsSlice())
 }
@@ -500,7 +500,7 @@ pub fun RenderWorld(
 	lvl: LevelData,
 	st: GameState,
 	ghostTrail: Slice[GhostPose],
-	showGhost: Bool
+	showGhost: Bool,
 ) {
 	let empty: List[U32] = []
 	RenderWorldImpl(var canvas, lvl, st, ghostTrail, showGhost, empty.AsSlice())

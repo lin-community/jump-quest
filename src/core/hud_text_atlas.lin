@@ -165,7 +165,7 @@ pub fun DrawHudText(
 	y: I64,
 	msg: String,
 	emPx: F64,
-	color: U32
+	color: U32,
 ) {
 	let quads = match LookupOrLayoutQuads(var tr, msg, emPx, color) {
 		.Some(q) => q
