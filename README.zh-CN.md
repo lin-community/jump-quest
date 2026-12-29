@@ -1,6 +1,8 @@
 # JumpQuest（跳跃征途）
 
-基于 **纯 Lin 0.21.3** 构建的原创 Apache-2.0 零版权风险 2D 横版平台跳跃演示，包含以下核心特性：
+[English](README.md) | 简体中文
+
+基于 **纯 Lin `>=0.22.0`** 构建的原创 Apache-2.0 零版权风险 2D 横版平台跳跃演示，包含以下核心特性：
 
 - **60 Hz 确定性平台跳跃手感**：郊狼时间（Coyote Time）、跳跃缓冲（Jump Buffer）、可变跳跃高度、单向能量/木质桥板（`S + Space` 下落穿透）、瓦片地图碰撞、可收集**太阳晶核**与**棱镜爆能枪**强化道具。
 - **迷你 Boss 竞技场**：在东部堡垒挑战悬浮的**宙盾核心哨卫**（环绕护盾、三向等离子弹幕预警与胜利信标）。
@@ -75,7 +77,7 @@ lin test --no-cache -v .
 
 - `text@0.1.2` 的 `GlyphAtlas` 依赖 `Channel[Bool]`（`wasm32-none` 暂不支持）；`src/core/hud_text_wasm.lin` 在无线程目标自动回退至 `font.RasterizeGlyphInto`。
 
-空闲单队列串行实测（`lin bench . --samples 5 --time 200ms`，`Lin 0.21.3`，`aarch64-macos`）：
+历史基线，空闲单队列串行实测（`lin bench . --samples 5 --time 200ms`，`Lin 0.21.3`，`aarch64-macos`）：
 
 | 基准项 | 优化前（Median / B/op / allocs） | 优化后（Median / +/- / Mean） | 优化后 B/op / allocs | 加速比 |
 | :--- | :---: | :---: | :---: | :---: |

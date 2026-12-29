@@ -1,6 +1,8 @@
 # JumpQuest
 
-An original, Apache-2.0 zero-copyright-risk 2D side-scrolling platformer built in **pure Lin 0.21.3**, featuring:
+English | [简体中文](README.zh-CN.md)
+
+An original, Apache-2.0 zero-copyright-risk 2D side-scrolling platformer built in **pure Lin `>=0.22.0`**, featuring:
 
 - Crisp **60 Hz deterministic platforming**: coyote time, jump buffering, variable jump height, one-way bridge platforms (with `S + Space` drop-through), tilemap collision, collectible **Sun Gems**, and the **Prism Blaster** power-up.
 - **Mini-Boss Arena**: face the hovering **Aegis Core Sentinel** with orbiting shield nodes, telegraphed 3-way plasma spreads, and an exit victory beacon.
@@ -75,7 +77,7 @@ lin test --no-cache -v .
 
 - `text@0.1.2` `GlyphAtlas` requires `Channel[Bool]` (unavailable on `wasm32-none`); `src/core/hud_text_wasm.lin` falls back cleanly to `font.RasterizeGlyphInto` on non-threaded targets.
 
-Measured via idle single-queue serial runs (`lin bench . --samples 5 --time 200ms`) on `Lin 0.21.3` (`aarch64-macos`):
+Historical baseline measured via idle single-queue serial runs (`lin bench . --samples 5 --time 200ms`) on `Lin 0.21.3` (`aarch64-macos`):
 
 | Benchmark | Before (Median / B/op / allocs) | After (Median / +/- / Mean) | After B/op / allocs | Speedup |
 | :--- | :---: | :---: | :---: | :---: |
