@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>jump-quest vs Godot, Macroquad &amp; Raylib 2D Platformer Starters · Lin Programming Language</title>
+  <meta name="description" content="Honest architectural comparison of jump-quest 0.1.0 for the Lin Programming Language (Lin Lang) against Godot 4, Rust Macroquad, and C Raylib 2D platformer starter projects.">
+  <link rel="canonical" href="https://lin-community.github.io/jump-quest/vs/godot-macroquad-raylib-samples/">
+  <link rel="alternate" hreflang="en" href="https://lin-community.github.io/jump-quest/vs/godot-macroquad-raylib-samples/">
+  <link rel="alternate" hreflang="x-default" href="https://lin-community.github.io/jump-quest/vs/godot-macroquad-raylib-samples/">
+  <link rel="alternate" type="text/plain" title="LLMs.txt" href="../../llms.txt">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="jump-quest · Lin Programming Language">
+  <meta property="og:title" content="jump-quest vs Godot, Macroquad &amp; Raylib 2D Platformer Starters">
+  <meta property="og:description" content="Where a zero-FFI pure-Lin deterministic 60 Hz platformer shines—and where Godot 4, Macroquad, or Raylib remain the right tool.">
+  <meta property="og:url" content="https://lin-community.github.io/jump-quest/vs/godot-macroquad-raylib-samples/">
+  <meta property="og:image" content="https://lin-community.github.io/jump-quest/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="jump-quest vs Godot, Macroquad &amp; Raylib Starters · Lin Lang">
+  <meta name="twitter:description" content="Honest comparison of pure-Lin deterministic CPU rendering, LREP Ghost Replays, and multi-target parity vs mainstream 2D game starters.">
+  <meta name="twitter:image" content="https://lin-community.github.io/jump-quest/assets/og-card.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "jump-quest vs Godot, Macroquad & Raylib 2D Platformer Starters",
+    "description": "Architectural trade-offs comparing jump-quest 0.1.0 for the Lin Programming Language against Godot 4, Rust Macroquad, and C Raylib 2D platformer templates.",
+    "url": "https://lin-community.github.io/jump-quest/vs/godot-macroquad-raylib-samples/",
+    "about": {
+      "@type": "SoftwareApplication",
+      "name": "jump-quest",
+      "softwareVersion": "0.1.0",
+      "programmingLanguage": "Lin",
+      "codeRepository": "https://github.com/lin-community/jump-quest"
+    }
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../../assets/jump-quest.svg">
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const q = new URLSearchParams(location.search).get("theme");
+      let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      try {
+        const saved = localStorage.getItem("lin-doc-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch {}
+      if (q === "light" || q === "dark") theme = q;
+      root.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="../../index.css">
+</head>
+<body>
+  <a class="skip" href="#article">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../../">
+        <img class="brand-logo" src="../../assets/jump-quest.svg" width="30" height="30" alt="">
+        <span class="brand-word">jump-quest</span>
+        <span class="brand-ver">v0.1.0</span>
+      </a>
+      <nav class="main-nav" id="mainNav" aria-label="Primary">
+        <a href="../../">Home</a>
+        <a href="../../zh/">中文</a>
+        <a href="../../guides/2d-platformer-physics/">Physics Guide</a>
+        <a href="../../llms.txt">llms.txt</a>
+      </nav>
+      <div class="header-actions">
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle color theme">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0"/></svg>
+        </button>
+        <a class="icon-btn" href="https://github.com/lin-community/jump-quest" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
+        </a>
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="mainNav">
+          <svg class="icon icon-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <svg class="icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="article" class="subpage-main">
+    <div class="container">
+      <article class="subpage-article">
+        <nav class="subpage-crumb" aria-label="Breadcrumb">
+          <a href="../../">jump-quest</a>
+          <span>/</span>
+          <span>Comparison</span>
+        </nav>
+
+        <h1>jump-quest vs Godot, Macroquad &amp; Raylib 2D Platformer Starters</h1>
+        <p class="subpage-lead">
+          <code>jump-quest</code> is a standalone showcase for the Lin Programming Language demonstrating how 11 pure-Lin libraries compose into a deterministic 60 Hz 2D platformer. It solves a different problem than full commercial engines or GPU-first starter templates — here is an honest breakdown of when each approach fits.
+        </p>
+
+        <h2>Side-by-Side Architecture Matrix</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th><code>jump-quest</code> (Lin 0.22+)</th>
+                <th>Godot 4 2D Starter</th>
+                <th>Macroquad (Rust)</th>
+                <th>Raylib (C)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Primary Goal</strong></td>
+                <td>Deterministic pure-Lin game architecture reference</td>
+                <td>Full GUI editor + production 2D/3D engine</td>
+                <td>Minimalist Rust GPU immediate-mode 2D</td>
+                <td>Lightweight C educational &amp; indie GPU library</td>
+              </tr>
+              <tr>
+                <td><strong>Rendering Backend</strong></td>
+                <td>CPU <code>draw2d</code> RGBA8888 (<code>640&times;360</code>, <code>1.0 ms</code>)</td>
+                <td>Vulkan / Metal / OpenGL / WebGL</td>
+                <td>OpenGL / Metal / WebGL via <code>miniquad</code></td>
+                <td>OpenGL / OpenGL ES / WebGL (<code>rlgl</code>)</td>
+              </tr>
+              <tr>
+                <td><strong>C / System FFI in Core</strong></td>
+                <td>Zero in <code>src/core/</code>; desktop isolated to <code>cmd/desktop</code></td>
+                <td>C++ engine runtime + OS/GPU drivers</td>
+                <td>OS window + OpenGL/WebGL bindings</td>
+                <td>Direct C bindings to GLFW / OpenGL / miniaudio</td>
+              </tr>
+              <tr>
+                <td><strong>Headless CI &amp; Golden PNG</strong></td>
+                <td>Built-in <code>cmd/headless -- --verify-golden</code> (no GPU)</td>
+                <td>Requires headless/display driver setup</td>
+                <td>Usually requires window/GL context</td>
+                <td>Usually requires OpenGL context or Xvfb</td>
+              </tr>
+              <tr>
+                <td><strong>Replay &amp; Cross-Target Hash</strong></td>
+                <td>Built-in <code>"LREP"</code> v1 Ghost + bit-exact Native/WASM hash</td>
+                <td>Manual implementation</td>
+                <td>Manual implementation</td>
+                <td>Manual implementation</td>
+              </tr>
+              <tr>
+                <td><strong>Audio Pipeline</strong></td>
+                <td>Procedural 8-bit synth (<code>audio</code> + <code>audio-mixer</code>, 44.1 kHz)</td>
+                <td>Full audio bus/effect mixer + asset streaming</td>
+                <td>Asset playback via <code>quad-snd</code></td>
+                <td><code>raudio</code> / miniaudio streaming &amp; playback</td>
+              </tr>
+              <tr>
+                <td><strong>Visual Editor &amp; Asset Ecosystem</strong></td>
+                <td>None (uses Tiled JSON + embedded assets)</td>
+                <td>Mature visual editor, physics, shaders, animation tree</td>
+                <td>Code-first, small crate ecosystem</td>
+                <td>Code-first, large C/binding community</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Where <code>jump-quest</code> Excels</h2>
+        <ul>
+          <li><strong>Zero-GPU Headless Verification:</strong> Because simulation, tilemap collision, procedural pixel-art rendering, HUD layout, and chiptune audio synthesis all execute in pure Lin with zero OS handles, CI runs <code>lin test --no-cache --race -v .</code> and <code>lin run cmd/headless -- --verify-golden</code> directly on headless Linux or macOS without Xvfb or GPU drivers.</li>
+          <li><strong>Bit-Exact Native vs WebAssembly Parity:</strong> <code>SplitMix64</code> PRNG, quantized FNV-1a <code>ComputeStateHash</code>, and fixed <code>1.0 / 60.0</code> s stepping yield the exact same 600-frame state hash (<code>0x1d80df1c12203748</code>) on native builds and <code>wasm32-none</code>.</li>
+          <li><strong>Clean Host Isolation:</strong> Platform windowing (<code>lin-community/window &gt;=0.1.0</code>) lives strictly inside <code>cmd/desktop/lin.toml</code>, and the thin <code>@file:Unsafe</code> WASM memory bridge lives strictly inside <code>src/client/main.lin</code>. The root package stays 100% pure Lin.</li>
+          <li><strong>Built-In Ghost Replay Architecture:</strong> <code>GameEngine</code> runs a live shadow simulation fed from an <code>"LREP"</code> v1 binary replay stream alongside the active player, demonstrating deterministic input recording and CRC-checked playback out of the box.</li>
+        </ul>
+
+        <h2>Where Godot, Macroquad, or Raylib Are the Better Choice</h2>
+        <ul>
+          <li><strong>Shipping Commercial High-Resolution Games:</strong> <code>jump-quest</code> renders <code>640&times;360</code> on CPU (<code>1.0 ms/frame</code> on Apple Silicon). If you need 4K sprite batching, custom fragment shaders, skeletal animation, lighting pipelines, or console export targets, choose <strong>Godot 4</strong>, <strong>Macroquad</strong>, or <strong>Raylib</strong>.</li>
+          <li><strong>Visual Level &amp; Inspector Workflows:</strong> Godot provides an integrated scene tree, tilemap painter, visual animation editor, and live property inspector. <code>jump-quest</code> is code-first and consumes external Tiled JSON maps.</li>
+          <li><strong>Broad Mature Game-Dev Ecosystem:</strong> Godot, Rust, and C/Raylib have years of third-party plugins, physics engines (Box2D/Rapier), and asset importers. <code>jump-quest</code> is a showcase of the young Lin community package ecosystem (11 pure-Lin packages), not a drop-in commercial engine.</li>
+        </ul>
+
+        <div class="callout">
+          <strong>Next Step:</strong> Want to inspect the exact fixed-timestep loop, AABB collision rules, and deterministic unit tests behind <code>jump-quest</code>? Read the <a href="../../guides/2d-platformer-physics/" style="color:var(--brand);font-weight:700;">Fixed-Timestep 2D Platformer Physics Guide &rarr;</a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand" href="../../" style="margin-bottom:10px;">
+            <img class="brand-logo" src="../../assets/jump-quest.svg" width="26" height="26" alt="">
+            <span class="brand-word">jump-quest</span>
+            <span class="brand-ver">v0.1.0</span>
+          </a>
+          <p>Original Apache-2.0 2D side-scrolling platformer showcase for the Lin Programming Language.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="../../">Home</a></li>
+            <li><a href="../../zh/">简体中文</a></li>
+            <li><a href="../../guides/2d-platformer-physics/">2D Platformer Physics Guide</a></li>
+            <li><a href="../../llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Lin Forest Ecosystem</h4>
+          <ul>
+            <li><a href="https://lin-community.github.io/grove/" target="_blank" rel="noopener noreferrer">Grove (Web Framework)</a></li>
+            <li><a href="https://lin-community.github.io/arbor/" target="_blank" rel="noopener noreferrer">Arbor (ORM &amp; SQL)</a></li>
+            <li><a href="https://lin-community.github.io/acorn/" target="_blank" rel="noopener noreferrer">Acorn (CLI &amp; Config)</a></li>
+            <li><a href="https://github.com/linlang-dev/lin" target="_blank" rel="noopener noreferrer">linlang-dev/lin</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Repository</h4>
+          <ul>
+            <li><a href="https://github.com/lin-community/jump-quest" target="_blank" rel="noopener noreferrer">GitHub Source</a></li>
+            <li><a href="https://github.com/lin-community/awesome-lin" target="_blank" rel="noopener noreferrer">awesome-lin</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Apache-2.0 &middot; Lin Programming Language (&ge;0.22.0)</span>
+        <span>Zero external CDNs</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../../index.js" defer></script>
+</body>
+</html>

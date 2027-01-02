@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-CN" data-base="../" data-default-lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>jump-quest 0.1.0 · Lin Programming Language 纯 Lin 2D 横版平台跳跃演示</title>
+  <meta name="description" content="jump-quest 0.1.0（Lin Programming Language / Lin Lang 原创 2D 横版平台跳跃演示）：串联 11 个纯 Lin 社区包，支持 60 Hz 确定性郊狼时间/跳跃缓冲、宙盾核心 Boss 战、44.1 kHz 8-bit 芯片音效、LREP 幽灵回放与 Native/wasm32-none 逐位一致校验。">
+  <link rel="canonical" href="https://lin-community.github.io/jump-quest/zh/">
+  <link rel="alternate" hreflang="en" href="https://lin-community.github.io/jump-quest/">
+  <link rel="alternate" hreflang="zh-CN" href="https://lin-community.github.io/jump-quest/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://lin-community.github.io/jump-quest/">
+  <link rel="alternate" type="text/plain" title="LLMs.txt" href="../llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="jump-quest · Lin Programming Language">
+  <meta property="og:title" content="jump-quest 0.1.0 · Lin Lang 纯 Lin 2D 横版平台跳跃与幽灵回放演示">
+  <meta property="og:description" content="串联 11 个纯 Lin 游戏包：60 Hz 固定步长物理、郊狼时间与跳跃缓冲、1.0 ms 640x360 像素渲染、8-bit 合成音效与 Native/WASM 逐位一致状态哈希。">
+  <meta property="og:url" content="https://lin-community.github.io/jump-quest/zh/">
+  <meta property="og:image" content="https://lin-community.github.io/jump-quest/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="jump-quest 0.1.0 · Lin Programming Language 纯 Lin 2D 平台跳跃演示">
+  <meta name="twitter:description" content="1.0 ms 640x360 渲染（2.60x 加速）、60 Hz 郊狼时间与跳跃缓冲、11 个纯 Lin 社区包串联，Native 与 wasm32-none 600 帧哈希逐位一致（0x1d80df1c12203748）。">
+  <meta name="twitter:image" content="https://lin-community.github.io/jump-quest/assets/og-card.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "jump-quest",
+    "alternateName": "JumpQuest（跳跃征途）· Lin Programming Language",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "Linux, macOS, Windows, WebAssembly",
+    "programmingLanguage": "Lin",
+    "inLanguage": "zh-CN",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "softwareVersion": "0.1.0",
+    "codeRepository": "https://github.com/lin-community/jump-quest",
+    "url": "https://lin-community.github.io/jump-quest/zh/",
+    "description": "面向 Lin Programming Language 的原创 2D 横版平台跳跃与 Boss 弹幕演示：串联 11 个纯 Lin 游戏包，支持郊狼时间/跳跃缓冲、像素艺术渲染、8-bit 合成音效与确定性幽灵回放。"
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../assets/jump-quest.svg">
+  <link rel="preload" href="../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const q = new URLSearchParams(location.search).get("theme");
+      let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      try {
+        const saved = localStorage.getItem("lin-doc-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch {}
+      if (q === "light" || q === "dark") theme = q;
+      root.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="../index.css">
+</head>
+<body>
+  <a class="skip" href="#explorer">跳至正文</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">
+        <img class="brand-logo" src="../assets/jump-quest.svg" width="30" height="30" alt="">
+        <span class="brand-word">jump-quest</span>
+        <span class="brand-ver">v0.1.0</span>
+      </a>
+      <nav class="main-nav" id="mainNav" aria-label="主导航">
+        <a href="#explorer">物理手感</a>
+        <a href="#architecture">11 包矩阵</a>
+        <a href="#benchmarks">确定性与基准</a>
+        <a href="#controls">按键操作</a>
+        <a href="../vs/godot-macroquad-raylib-samples/">框架对比</a>
+        <a href="../guides/2d-platformer-physics/">物理实战指南</a>
+        <a href="../llms.txt">llms.txt</a>
+      </nav>
+      <div class="header-actions">
+        <a class="lang-btn" href="../" aria-label="Switch to English">EN</a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="切换浅色/深色主题">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0"/></svg>
+        </button>
+        <a class="icon-btn" href="https://github.com/lin-community/jump-quest" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
+        </a>
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="展开导航菜单" aria-expanded="false" aria-controls="mainNav">
+          <svg class="icon icon-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <svg class="icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="container hero-grid">
+        <div>
+          <div class="badge-row">
+            <span class="pill pill-accent"><span class="pulse-dot" aria-hidden="true"></span>v0.1.0 &middot; 独立展示项目 &middot; 纯 Lin 核心</span>
+            <span class="pill">Lin &ge; 0.22.0 &middot; Apache-2.0</span>
+          </div>
+          <h1 id="heroTitle">纯 Lin 60 Hz 2D 横版平台跳跃与确定性幽灵回放演示</h1>
+          <p class="hero-lead">
+            <strong>JumpQuest（跳跃征途）</strong>是基于 <strong>Lin Programming Language（Lin Lang）</strong> 构建的原创零版权风险 2D 平台跳跃演示，串联 <strong>11 个纯 Lin 社区包</strong>——内置郊狼时间、跳跃缓冲、可变跳高、单向桥板、<strong>宙盾核心哨卫</strong>迷你 Boss、程序化 8-bit 芯片音效，以及 Native 与 <code>wasm32-none</code> 逐位一致的 600 帧回放校验。
+          </p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#explorer">试玩物理手感探索器</a>
+            <a class="btn secondary" href="../guides/2d-platformer-physics/">阅读物理实战指南</a>
+            <button class="cmd-chip" type="button" data-copy="lin run cmd/headless -- --verify-golden" aria-label="复制无头黄金校验命令">
+              <span>$ lin run cmd/headless -- --verify-golden</span>
+              <span class="copied-tag" data-copy-label>复制</span>
+            </button>
+          </div>
+          <div class="kpi-strip" aria-label="jump-quest 实测指标">
+            <div class="kpi-card">
+              <div class="kpi-val">1.0 ms</div>
+              <div class="kpi-lbl">640&times;360 渲染（2.60x）</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val">60 Hz</div>
+              <div class="kpi-lbl">固定步长确定性模拟</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val">11 个包</div>
+              <div class="kpi-lbl"><code>src/core/</code> 零 FFI</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val">600 帧</div>
+              <div class="kpi-lbl">Native = WASM 哈希</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-win">
+          <div class="code-head">
+            <div class="code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span>verify.sh &middot; jump-quest 0.1.0</span>
+            <button class="code-copy" type="button" data-copy-target="heroCode" data-copy-label>复制</button>
+          </div>
+          <pre class="code-pre"><code id="heroCode"># 1. 根纯包格式化、静态检查、单测与竞态检测
+lin fetch .
+lin fmt --check .
+lin check --deny-warnings .
+lin test --no-cache -v .
+lin test --no-cache --race -v .
+
+# 2. 无头 600 帧确定性回放 + 5 张黄金 PNG 校验
+lin run cmd/headless -- --verify-golden
+# HEADLESS frame=600 score=800 gems=4 stateHash=0x1d80df1c12203748
+
+# 3. 浏览器 wasm32-none 构建 + 原生逐位哈希一致性烟测
+lin build src/client --target wasm32-none -o web/site/build/engine.wasm
+node tests/wasm_smoke.mjs
+
+# 4. 隔离零 SDL 原生桌面端（window@0.1.0）
+cd cmd/desktop &amp;&amp; lin fetch . &amp;&amp; lin test --no-cache -v .</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="explorer" class="section" aria-labelledby="expTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">交互式展示验证块</div>
+          <h2 id="expTitle">2D 平台跳跃物理与郊狼时间 / 跳跃缓冲手感探索器</h2>
+          <p>调节来自 <code>src/core/config.lin</code> 的真实固定步长物理常量，实时运行与 <code>src/core/sim.lin</code> 一致的离散欧拉积分，预览满跳顶点高度、轻按短跳削减（<code>JUMP_CUT_MULT = 0.48</code>）、滞空时长、离台郊狼容错区与落地预输入缓冲窗口。</p>
+        </div>
+
+        <div class="builder-grid" id="physicsExplorer">
+          <div class="panel">
+            <h3>1. 预设与 <code>src/core/config.lin</code> 参数</h3>
+            <div class="preset-row" role="group" aria-label="物理手感预设">
+              <button class="preset-btn active" type="button" data-preset="citadel">天空堡垒默认</button>
+              <button class="preset-btn" type="button" data-preset="tight">硬核精准</button>
+              <button class="preset-btn" type="button" data-preset="floaty">低重力高塔</button>
+              <button class="preset-btn" type="button" data-preset="highhz">120 Hz 锁步</button>
+            </div>
+
+            <div class="slider-list">
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyGravity">GRAVITY（重力加速度）</label>
+                  <span class="slider-val" id="valGravity">780 px/s&sup2;</span>
+                </div>
+                <input id="phyGravity" type="range" min="400" max="1400" step="10" value="780">
+                <div class="slider-hint">默认 <code>780.0</code> px/s&sup2;（最大下落速度钳制在 <code>MAX_FALL_SPEED = 380.0</code>）</div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyJumpVy">JUMP_VELOCITY（起跳初速大小）</label>
+                  <span class="slider-val" id="valJumpVy">-298 px/s</span>
+                </div>
+                <input id="phyJumpVy" type="range" min="180" max="420" step="2" value="298">
+                <div class="slider-hint">默认 <code>-298.0</code> px/s；提前松键乘以 <code>0.48</code> 实现可变跳高</div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyCoyote">COYOTE_FRAMES（郊狼时间帧数）</label>
+                  <span class="slider-val" id="valCoyote">6 f (100.0 ms)</span>
+                </div>
+                <input id="phyCoyote" type="range" min="0" max="16" step="1" value="6">
+                <div class="slider-hint">默认 <code>6</code> 帧，跑离平台边缘后仍允许起跳（<code>MOVE_SPEED = 148.0</code>）</div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyBuffer">JUMP_BUFFER_FRAMES（跳跃缓冲帧数）</label>
+                  <span class="slider-val" id="valBuffer">7 f (116.7 ms)</span>
+                </div>
+                <input id="phyBuffer" type="range" min="0" max="16" step="1" value="7">
+                <div class="slider-hint">默认 <code>7</code> 帧，落地前提前按跳将在触地瞬间自动起跳</div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyFps">FIXED_FPS（固定模拟步频）</label>
+                  <span class="slider-val" id="valFps">60 Hz (16.67 ms)</span>
+                </div>
+                <input id="phyFps" type="range" min="30" max="120" step="30" value="60">
+                <div class="slider-hint">默认 <code>60</code> Hz（<code>FIXED_DT_SEC = 1.0 / 60.0</code>）</div>
+              </div>
+            </div>
+
+            <div class="posture-badges" id="phyBadges" aria-live="polite"></div>
+          </div>
+
+          <div class="explorer-right">
+            <div class="stage-card">
+              <div class="code-head">
+                <div class="code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                <span>轨迹预览 &middot; 24 px 瓦片网格（MOVE_SPEED = 148 px/s）</span>
+              </div>
+              <svg id="phySvg" class="stage-svg" viewBox="0 0 560 220" role="img" aria-label="2D 跳跃弧线与郊狼时间/缓冲预览"></svg>
+              <div class="stage-legend">
+                <span class="leg-item"><span class="leg-swatch" style="background:#22d3ee"></span>满跳弧线</span>
+                <span class="leg-item"><span class="leg-swatch" style="background:#94a3b8"></span>短跳（0.48&times;）</span>
+                <span class="leg-item"><span class="leg-swatch" style="background:#fbbf24"></span>离台郊狼容错</span>
+                <span class="leg-item"><span class="leg-swatch" style="background:#34d399"></span>落地缓冲窗口</span>
+              </div>
+            </div>
+
+            <div class="readout-grid" aria-live="polite">
+              <div class="readout-card">
+                <div class="readout-lbl">满跳顶点高度</div>
+                <div class="readout-val" id="outApex">56.9 px</div>
+                <div class="readout-sub" id="outApexSub">2.37 格 (24px)</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">总滞空时长</div>
+                <div class="readout-val" id="outAirtime">764 ms</div>
+                <div class="readout-sub" id="outAirtimeSub">46 帧 @ 60 Hz</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">水平跃距</div>
+                <div class="readout-val" id="outReach">113.1 px</div>
+                <div class="readout-sub" id="outReachSub">4.71 格 (24px)</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">郊狼时间窗口</div>
+                <div class="readout-val" id="outCoyote">100.0 ms</div>
+                <div class="readout-sub" id="outCoyoteSub">+14.8 px 悬空容错</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">落地跳跃缓冲</div>
+                <div class="readout-val" id="outBuffer">116.7 ms</div>
+                <div class="readout-sub" id="outBufferSub">落地前预输入</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">短跳顶点高度</div>
+                <div class="readout-val" id="outShort">25.0 px</div>
+                <div class="readout-sub" id="outShortSub">满跳高度比例</div>
+              </div>
+            </div>
+
+            <div class="code-win">
+              <div class="code-head">
+                <div class="code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                <span>src/core/config.lin 与无头校验命令</span>
+                <button class="code-copy" type="button" data-copy-target="phyCodeOut" data-copy-label>复制</button>
+              </div>
+              <pre class="code-pre"><code id="phyCodeOut"></code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gameplay" class="section alt" aria-labelledby="gpTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">玩法与工程亮点</div>
+          <h2 id="gpTitle">端到端验证纯 Lin 游戏开发工具链</h2>
+          <p><code>src/core/</code> 下全部模拟与渲染代码保持 100% 纯 Lin（零 <code>std.ffi</code>、<code>core.ffi</code>、<code>@Extern</code>、<code>@Link</code>、<code>unsafe</code>、系统时钟或文件 IO），同一套核心可直接复用于无头 CI、原生桌面端和浏览器 WASM。</p>
+        </div>
+
+        <div class="card-grid">
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M4 18h5l4-10 4 6h3"/><circle cx="13" cy="6" r="2"/></svg>
+            </div>
+            <h3>60 Hz 平台跳跃手感</h3>
+            <p>轴分离 AABB 与瓦片碰撞（<code>14&times;20</code> 角色与 <code>24 px</code> 网格）、6 帧郊狼时间、7 帧跳跃缓冲、松键速度削减（<code>0.48&times;</code>）以及 10 帧单向桥板穿透下落（<code>S + Space</code>）。</p>
+            <div class="card-meta">src/core/sim.lin &middot; src/core/config.lin</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>
+            </div>
+            <h3>宙盾核心哨卫 Boss 战</h3>
+            <p>穿越 <code>120&times;18</code> 天空堡垒关卡，收集 33 枚太阳晶核与棱镜爆能枪，进入东部竞技场（<code>x &ge; 2090</code>）挑战 12 HP 悬浮 Boss 的三向等离子弹幕预警并点亮胜利信标。</p>
+            <div class="card-meta">src/core/sim_entities.lin &middot; assets/level_citadel.json</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8"/><path d="M12 8v4l3 2"/><path d="M16 4h4v4"/></svg>
+            </div>
+            <h3>LREP v1 幽灵回放叠层</h3>
+            <p>通过 <code>lin-community/replay</code> 录制并校验含 CRC 的 600 帧 <code>"LREP"</code> 录像，在主角旁实时叠加 12 帧半透明青色幽灵剪影与残影轨迹。</p>
+            <div class="card-meta">src/core/engine.lin &middot; tests/replays/demo_600.lrep</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+            </div>
+            <h3>640&times;360 程序化像素渲染</h3>
+            <p>使用 <code>draw2d</code> 绘制黄昏视差天空、山峦拱桥、苔石铜块与挤压拉伸角色，并通过 <code>gui</code> 与自研 <code>hud_pixel.ttf</code> 缓存合成 <code>640&times;40</code> <code>MidnightDark</code> 顶部 HUD 面板。</p>
+            <div class="card-meta">src/core/renderer.lin &middot; src/core/hud_gui.lin</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </div>
+            <h3>44.1 kHz 8-bit 芯片音效</h3>
+            <p>纯数学方波/三角波/噪声合成 8 种游戏 SFX 与循环琶音 BGM，通过 <code>audio</code> + <code>audio-mixer</code> 以每帧 <code>735</code> 采样、24 声道软限幅实时立体声混音。</p>
+            <div class="card-meta">src/core/audio_synth.lin &middot; 零外部音频文件</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>
+            </div>
+            <h3>多端宿主清晰隔离</h3>
+            <p>纯核心根库 + <code>cmd/headless</code> 黄金图 CLI + 独立 <code>cmd/desktop</code>（<code>window@0.1.0</code>，零 SDL）+ <code>src/client/main.lin</code> 浏览器 <code>wasm32-none</code> 线性内存导出桥。</p>
+            <div class="card-meta">cmd/headless &middot; cmd/desktop &middot; src/client</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section" aria-labelledby="archTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">纯 Lin 生态包串联矩阵</div>
+          <h2 id="archTitle">11 个纯 Lin 根依赖包 + 独立桌面窗口宿主</h2>
+          <p>严格对应 <code>lin.toml</code> 与 <code>cmd/desktop/lin.toml</code>。离线关卡 <code>assets/level_citadel.json</code> 与原创 Apache-2.0 字体 <code>assets/hud_pixel.ttf</code> 全部内嵌，零外网下载。</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>依赖包</th>
+                <th>版本约束</th>
+                <th>在 <code>jump-quest</code> 中的职责</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>lin-community/tilemap</code></td><td><code>&gt;=0.1.2</code></td><td>内嵌 <code>120&times;18</code> 正交 Tiled JSON（<code>solid</code>/<code>oneway</code>/<code>decor</code>/<code>objects</code>）与视口裁剪</td></tr>
+              <tr><td><code>lin-community/anim</code></td><td><code>&gt;=0.1.2</code></td><td>挤压拉伸缓动（<code>ApplyEasing(.CubicOut, 0.25)</code>）与动画状态机补间</td></tr>
+              <tr><td><code>lin-community/draw2d</code></td><td><code>&gt;=0.2.2</code></td><td><code>640&times;360</code> <code>RGBA8888</code> 像素画渲染、缓存天空底图（<code>BlitRgbaBuffer</code>）、视差与幽灵叠层</td></tr>
+              <tr><td><code>lin-community/gui</code></td><td><code>&gt;=0.2.1</code></td><td>缓存 <code>640&times;40</code> <code>MidnightDark</code> 顶部 HUD 面板（<code>gui.SoftwareSurface</code>）合成</td></tr>
+              <tr><td><code>lin-community/font</code></td><td><code>&gt;=0.1.6</code></td><td>内嵌原创 Apache-2.0 5&times;7 像素轮廓 TrueType 字体（<code>hud_pixel.ttf</code>）与 <code>RasterWorkspace</code></td></tr>
+              <tr><td><code>lin-community/text</code></td><td><code>&gt;=0.1.2</code></td><td>多线程端 <code>GlyphAtlas</code> 与 <code>LayoutText</code> HUD 标签渲染（24 槽 LRU 字形缓存）</td></tr>
+              <tr><td><code>lin-community/audio</code></td><td><code>&gt;=0.1.8</code></td><td>程序化 8-bit 音效与循环芯片 BGM <code>AudioBuffer</code> 合成</td></tr>
+              <tr><td><code>lin-community/audio-mixer</code></td><td><code>&gt;=0.1.3</code></td><td><code>44,100 Hz</code> 立体声混音（每帧 <code>735</code> 采样，24 声道，开启软限幅防破音）</td></tr>
+              <tr><td><code>lin-community/input</code></td><td><code>&gt;=0.1.2</code></td><td>确定性键盘动作状态机（实时操控与幽灵回放共用）</td></tr>
+              <tr><td><code>lin-community/replay</code></td><td><code>&gt;=0.1.2</code></td><td><code>"LREP"</code> v1 600 帧二进制录制、CRC 完整性校验与幽灵影子回放</td></tr>
+              <tr><td><code>lin-community/image</code></td><td><code>&gt;=0.2.3</code></td><td><code>cmd/headless</code> 无头黄金 PNG 编码与像素容差回归校验</td></tr>
+              <tr><td><code>lin-community/window</code></td><td><code>&gt;=0.1.0</code></td><td>仅隔离于 <code>cmd/desktop/lin.toml</code>（零 SDL，附带 <code>Window.OpenMock</code> 单测）</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warn">
+          <strong>诚实定位与平台边界：</strong>本仓库为独立展示项目，<strong>不</strong>注册至官方包索引 <code>linlang-dev/packages</code>。在无线程的 <code>wasm32-none</code> 目标上，因 <code>text@0.1.2</code> 的 <code>GlyphAtlas</code> 依赖 <code>Channel[Bool]</code>，<code>src/core/hud_text_wasm.lin</code> 会自动回退至 <code>font.RasterizeGlyphInto</code>；<code>src/client/main.lin</code> 仅在单线程线性内存导出桥层使用 <code>@file:Unsafe</code>。
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks" class="section alt" aria-labelledby="benchTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">确定性与历史性能基线</div>
+          <h2 id="benchTitle">Native / WASM 逐位一致与 1.0 ms 帧渲染</h2>
+          <p>600 帧 64 位 FNV-1a 状态哈希在 Native 与 <code>wasm32-none</code> 上逐位一致：<code>0x1d80df1c12203748</code>（<code>score = 800</code>、<code>gemsCollected = 4 / 33</code>、<code>hasBlaster = true</code>），5 张黄金 PNG（<code>frame_0000</code>、<code>frame_0150</code>、<code>frame_0300</code>、<code>frame_0599</code>、<code>frame_boss</code>）逐字节完全一致。</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>基准项</th>
+                <th class="num">优化前（Median / B/op / allocs）</th>
+                <th class="num">优化后（Median / &plusmn; / Mean）</th>
+                <th class="num">优化后 B/op / allocs</th>
+                <th class="num">加速比</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>BenchStep600Frames</code></td>
+                <td class="num">18.2 ms / 22.5 KB / 96</td>
+                <td class="num">18.3 ms / 0.4% / 18.3 ms</td>
+                <td class="num">22.5 KB / 96</td>
+                <td class="num">0.99x</td>
+              </tr>
+              <tr>
+                <td><code>BenchRenderFrame640x360</code></td>
+                <td class="num">2.6 ms / 70.3 KB / 171</td>
+                <td class="num"><strong>1.0 ms</strong> / 0.1% / 1.0 ms</td>
+                <td class="num"><strong>338 B / 13</strong></td>
+                <td class="num delta-good">2.60x</td>
+              </tr>
+              <tr>
+                <td><code>BenchReplayVerify600Frames</code></td>
+                <td class="num">629.4 us / 48.2 KB / 640</td>
+                <td class="num">628.5 us / 0.2% / 628.7 us</td>
+                <td class="num">48.2 KB / 640</td>
+                <td class="num">1.00x</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <strong>实测说明：</strong>以上为历史基线，采用空闲单队列串行实测（<code>lin bench . --samples 5 --time 200ms</code>，<code>Lin 0.21.3</code>，<code>aarch64-macos</code>）。渲染路径 2.60x 提速来自：静态天空渐变底图缓存（<code>WorldRenderer.skyBackdrop</code> 单次 <code>BlitRgbaBuffer</code>）、静态 <code>640&times;40</code> HUD 顶栏缓存（<code>barReady</code>，消除每帧 <code>25,600</code> 次 <code>GetPixelU32</code>）、<code>HudTextRenderer</code> 持久 <code>fonts</code> 列表与 24 槽 LRU 字形缓存，以及大结构体字段循环外提。
+        </div>
+      </div>
+    </section>
+
+    <section id="controls" class="section" aria-labelledby="ctrlTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">操作按键与深度文档</div>
+          <h2 id="ctrlTitle">按键绑定与专题文档</h2>
+          <p><code>src/core/engine.lin</code> 中 <code>MakeInputMap()</code> 注册的动作绑定，原生桌面、浏览器 WASM 与 <code>"LREP"</code> 录像共用同一套键码。</p>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:28px;">
+          <table>
+            <thead>
+              <tr>
+                <th>按键</th>
+                <th>功能</th>
+                <th>回放键码</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><kbd>A</kbd> / <kbd>D</kbd> 或 <kbd>Left</kbd> / <kbd>Right</kbd></td><td>左右移动（最大速度 <code>148 px/s</code>）</td><td><code>65</code> / <code>68</code></td></tr>
+              <tr><td><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>Up</kbd></td><td>跳跃（可变跳高、6 帧郊狼时间、7 帧跳跃缓冲）</td><td><code>32</code></td></tr>
+              <tr><td><kbd>S</kbd> / <kbd>Down</kbd> + <kbd>Space</kbd></td><td>穿透下落单向木桥或能量桥板（10 帧窗口）</td><td><code>83</code> + <code>32</code></td></tr>
+              <tr><td><kbd>J</kbd> / <kbd>Z</kbd> / <kbd>X</kbd> / <kbd>F</kbd></td><td>发射棱镜爆能弹（拾取强化后可用，9 帧冷却）</td><td><code>74</code></td></tr>
+              <tr><td><kbd>G</kbd></td><td>开关幽灵回放半透明影子叠层</td><td><code>71</code></td></tr>
+              <tr><td><kbd>M</kbd></td><td>静音 / 取消静音</td><td><code>77</code></td></tr>
+              <tr><td><kbd>P</kbd></td><td>暂停 / 继续固定步长模拟</td><td><code>80</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="link-cards">
+          <a class="link-card" href="../vs/godot-macroquad-raylib-samples/">
+            <div>
+              <div class="eyebrow">横向对比</div>
+              <h3>jump-quest vs Godot、Macroquad 与 Raylib 2D 模板</h3>
+              <p>客观对比纯 Lin 确定性软件光栅与 LREP 幽灵回放架构和 Godot 4、Rust Macroquad、C Raylib 平台跳跃起步项目的取舍边界。</p>
+            </div>
+            <span class="link-card-cta">阅读英文对比分析 &rarr;</span>
+          </a>
+
+          <a class="link-card" href="../guides/2d-platformer-physics/">
+            <div>
+              <div class="eyebrow">技术实战指南</div>
+              <h3>纯 Lin 固定步长 2D 平台跳跃物理深度解析</h3>
+              <p>结合 <code>src/core/sim.lin</code> 源码拆解轴分离瓦片 AABB 碰撞、郊狼时间、跳跃缓冲、单向桥板与 600 帧无头回归测试。</p>
+            </div>
+            <span class="link-card-cta">阅读物理实战指南 &rarr;</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand" href="#top" style="margin-bottom:10px;">
+            <img class="brand-logo" src="../assets/jump-quest.svg" width="26" height="26" alt="">
+            <span class="brand-word">jump-quest</span>
+            <span class="brand-ver">v0.1.0</span>
+          </a>
+          <p>面向 Lin Programming Language 的 Apache-2.0 原创 2D 横版平台跳跃展示项目（不注册于 <code>linlang-dev/packages</code>）。</p>
+        </div>
+        <div class="footer-col">
+          <h4>项目文档</h4>
+          <ul>
+            <li><a href="#explorer">物理手感探索器</a></li>
+            <li><a href="../guides/2d-platformer-physics/">2D 平台物理指南</a></li>
+            <li><a href="../vs/godot-macroquad-raylib-samples/">vs Godot / Macroquad / Raylib</a></li>
+            <li><a href="../llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Lin 森林生态站群</h4>
+          <ul>
+            <li><a href="https://lin-community.github.io/grove/" target="_blank" rel="noopener noreferrer">Grove（Web 框架）</a></li>
+            <li><a href="https://lin-community.github.io/arbor/" target="_blank" rel="noopener noreferrer">Arbor（ORM 与 SQL）</a></li>
+            <li><a href="https://lin-community.github.io/acorn/" target="_blank" rel="noopener noreferrer">Acorn（CLI 与配置）</a></li>
+            <li><a href="https://github.com/linlang-dev/lin" target="_blank" rel="noopener noreferrer">linlang-dev/lin</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>源码与语言</h4>
+          <ul>
+            <li><a href="https://github.com/lin-community/jump-quest" target="_blank" rel="noopener noreferrer">GitHub 源码</a></li>
+            <li><a href="../">English Site</a></li>
+            <li><a href="https://github.com/lin-community/awesome-lin" target="_blank" rel="noopener noreferrer">awesome-lin</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Apache-2.0 &middot; 基于 Lin Programming Language (&ge;0.22.0)</span>
+        <span>自托管 Inter Variable 字体 &middot; 零外部 CDN</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../index.js" defer></script>
+</body>
+</html>

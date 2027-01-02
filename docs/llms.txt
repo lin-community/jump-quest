@@ -1,0 +1,77 @@
+# jump-quest (v0.1.0) — Pure-Lin 2D Platformer Showcase
+
+> Standalone showcase for the Lin Programming Language (`lin >=0.22.0`, Apache-2.0).
+> Website: https://lin-community.github.io/jump-quest/
+> Repository: https://github.com/lin-community/jump-quest
+> Status: Standalone showcase (not registered in `linlang-dev/packages`).
+
+## Overview
+
+`jump-quest` is an original, zero-copyright-risk 2D side-scrolling platformer written in pure Lin (`src/core/` uses zero `std.ffi`, `core.ffi`, `@Extern`, `@Link`, `unsafe`, `std.process`, `curl`, or `stty`). It composes 11 pure-Lin community packages in the root library plus an isolated zero-SDL native desktop host (`cmd/desktop` via `lin-community/window >=0.1.0`) and a `wasm32-none` browser target (`src/client/main.lin` + `web/`).
+
+## Verified Architecture & Pure-Lin Package Matrix
+
+- `lin-community/tilemap >=0.1.2`: Embedded `120x18` orthogonal Tiled JSON (`assets/level_citadel.json`, `TILE_SIZE = 24`, `2880x432` world) with `solid`, `oneway`, `decor`, and `objects` layers.
+- `lin-community/anim >=0.1.2`: Squash/stretch easing (`ApplyEasing(.CubicOut, 0.25)`) and tweened animation state machine (`Idle`, `Run`, `Jump`, `Fall`, `Shoot`, `Hurt`, `Victory`).
+- `lin-community/draw2d >=0.2.2`: `640x360` `RGBA8888` pixel-art renderer, twilight Sky Citadel parallax layers, cached sky backdrop (`WorldRenderer.skyBackdrop`), and Ghost Replay trail overlay.
+- `lin-community/gui >=0.2.1`: Cached `640x40` `MidnightDark` top HUD bar (`gui.SoftwareSurface`).
+- `lin-community/font >=0.1.6` & `lin-community/text >=0.1.2`: Embedded Apache-2.0 5x7 pixel-block TrueType font (`assets/hud_pixel.ttf`); `GlyphAtlas` + 24-entry LRU quad cache on threaded targets and `font.RasterizeGlyphInto` fallback (`src/core/hud_text_wasm.lin`) on `wasm32-none`.
+- `lin-community/audio >=0.1.8` & `lin-community/audio-mixer >=0.1.3`: Procedural 8-bit square/triangle/noise SFX + looping arpeggio BGM mixed at `44,100 Hz` stereo (`735` frames/tick, `24` max voices, soft clip).
+- `lin-community/input >=0.1.2`: Deterministic keyboard action-state machine.
+- `lin-community/replay >=0.1.2`: `"LREP"` v1 600-frame binary recording with CRC integrity checks and live translucent Ghost Replay shadow runner (`GHOST_TRAIL_LEN = 12`).
+- `lin-community/image >=0.2.3`: Headless golden PNG encoding and pixel-tolerance regression verification.
+
+## Physics & Platformer Feel Constants (`src/core/config.lin`)
+
+- Fixed timestep: `FIXED_FPS = 60` (`FIXED_DT_SEC = 1.0 / 60.0`), `DEMO_FRAMES = 600`, `DEMO_SEED = 0x4A55_4D50_2026_0001u64`.
+- Player AABB: `14 x 20 px`.
+- Horizontal motion: `MOVE_SPEED = 148.0 px/s`, `GROUND_ACCEL = 1150.0 px/s^2`, `AIR_ACCEL = 820.0 px/s^2`, `GROUND_FRICTION = 1050.0 px/s^2`, `AIR_DRAG = 140.0 px/s^2`.
+- Jump & gravity: `GRAVITY = 780.0 px/s^2`, `MAX_FALL_SPEED = 380.0 px/s`, `JUMP_VELOCITY = -298.0 px/s`, `JUMP_CUT_MULT = 0.48` (variable jump height on release when `vy < -60.0`).
+- Feel windows: `COYOTE_FRAMES = 6` (`100.0 ms`), `JUMP_BUFFER_FRAMES = 7` (`116.7 ms`), `DROP_THROUGH_FRAMES = 10` (`166.7 ms` via `S + Space`).
+- Combat & Mini-Boss: `PLAYER_MAX_HP = 5`, `INVULN_FRAMES = 54`, `BLASTER_COOLDOWN = 9`, `PLAYER_PROJ_SPEED = 315.0 px/s`, `ENEMY_PROJ_SPEED = 135.0 px/s`, Aegis Core Sentinel (`BOSS_MAX_HP = 12`, arena `x = 2088..2856`, telegraphed 3-way plasma spreads).
+
+## Controls
+
+- `A` / `D` or `Left` / `Right`: Run
+- `Space` / `W` / `Up`: Jump (variable height, coyote time, jump buffer)
+- `S` / `Down` + `Space`: Drop through one-way bridge platform
+- `J` / `Z` / `X` / `F`: Fire Prism Blaster (after pickup)
+- `G`: Toggle Ghost Replay overlay
+- `M`: Toggle audio mute
+- `P`: Pause / Resume
+
+## Quick Start Commands
+
+```bash
+# Pure root checks and tests
+lin fetch .
+lin fmt --check .
+lin check --deny-warnings .
+lin test --no-cache -v .
+lin test --no-cache --race -v .
+
+# Headless 600-frame demo replay + 5 golden PNG verification
+lin run cmd/headless -- --verify-golden
+
+# Browser wasm32-none build + Native vs WASM bit-for-bit hash smoke test
+lin build src/client --target wasm32-none -o web/site/build/engine.wasm
+node tests/wasm_smoke.mjs
+
+# Isolated native desktop runner (window@0.1.0, zero SDL)
+cd cmd/desktop && lin fetch . && lin test --no-cache -v .
+```
+
+## Verified Determinism & Historical Benchmarks
+
+- Bit-for-bit cross-target determinism: Native and `wasm32-none` 600-frame 64-bit FNV-1a `stateHash` match identically at `0x1d80df1c12203748` (`score = 800`, `gemsCollected = 4 / 33`, `hasBlaster = true`), and all 5 golden PNGs (`frame_0000`, `frame_0150`, `frame_0300`, `frame_0599`, `frame_boss`) match byte-for-byte.
+- Historical benchmarks (`lin bench . --samples 5 --time 200ms`, `Lin 0.21.3`, `aarch64-macos`):
+  - `BenchStep600Frames`: `18.3 ms` median (`+/- 0.4%`), `22.5 KB/op`, `96 allocs`
+  - `BenchRenderFrame640x360`: `1.0 ms` median (`+/- 0.1%`, `2.60x` speedup vs `2.6 ms`), `338 B/op`, `13 allocs`
+  - `BenchReplayVerify600Frames`: `628.5 us` median (`+/- 0.2%`), `48.2 KB/op`, `640 allocs`
+
+## Honest Showcase Boundaries
+
+- `jump-quest` is a single-level showcase demonstrating deterministic pure-Lin game architecture, not a general-purpose game engine, scene editor, or GPU-accelerated 3D renderer.
+- Rendering uses CPU software rasterization (`640x360` RGBA8888 via `draw2d`) to stay zero-FFI and bit-identical across headless, desktop, and `wasm32-none`.
+- On `wasm32-none`, `text@0.1.2` `GlyphAtlas` (which needs `Channel[Bool]`) automatically falls back to `font.RasterizeGlyphInto` in `src/core/hud_text_wasm.lin`.
+- `src/client/main.lin` uses `@file:Unsafe` solely as the thin single-threaded linear-memory export bridge for `wasm32-none`.

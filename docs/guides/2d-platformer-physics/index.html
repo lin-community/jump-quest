@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Fixed-Timestep 2D Platformer Physics &amp; Deterministic Tests in Pure Lin · jump-quest</title>
+  <meta name="description" content="Hands-on technical guide to jump-quest 0.1.0 for the Lin Programming Language (Lin Lang): 60 Hz fixed-timestep simulation, axis-separated tilemap AABB collision, coyote time, jump buffering, one-way bridges, and bit-exact headless determinism tests.">
+  <link rel="canonical" href="https://lin-community.github.io/jump-quest/guides/2d-platformer-physics/">
+  <link rel="alternate" hreflang="en" href="https://lin-community.github.io/jump-quest/guides/2d-platformer-physics/">
+  <link rel="alternate" hreflang="x-default" href="https://lin-community.github.io/jump-quest/guides/2d-platformer-physics/">
+  <link rel="alternate" type="text/plain" title="LLMs.txt" href="../../llms.txt">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="jump-quest · Lin Programming Language">
+  <meta property="og:title" content="Fixed-Timestep 2D Platformer Physics &amp; Deterministic Tests in Pure Lin">
+  <meta property="og:description" content="Deep dive into jump-quest's src/core/sim.lin: coyote time, jump buffer, variable jump height, one-way platforms, and 600-frame Native/WASM hash verification.">
+  <meta property="og:url" content="https://lin-community.github.io/jump-quest/guides/2d-platformer-physics/">
+  <meta property="og:image" content="https://lin-community.github.io/jump-quest/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="2D Platformer Physics in Pure Lin · jump-quest Guide">
+  <meta name="twitter:description" content="Grounded walkthrough of fixed-timestep physics, AABB tilemap collision, coyote/buffer windows, and deterministic replay testing in Lin.">
+  <meta name="twitter:image" content="https://lin-community.github.io/jump-quest/assets/og-card.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Fixed-Timestep 2D Platformer Physics & Deterministic Tests in Pure Lin",
+    "description": "Technical walkthrough of jump-quest's fixed 60 Hz physics simulation, axis-separated tilemap AABB resolution, coyote time, jump buffering, and headless determinism verification.",
+    "url": "https://lin-community.github.io/jump-quest/guides/2d-platformer-physics/",
+    "about": {
+      "@type": "SoftwareApplication",
+      "name": "jump-quest",
+      "softwareVersion": "0.1.0",
+      "programmingLanguage": "Lin",
+      "codeRepository": "https://github.com/lin-community/jump-quest"
+    }
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../../assets/jump-quest.svg">
+  <link rel="preload" href="../../assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const q = new URLSearchParams(location.search).get("theme");
+      let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      try {
+        const saved = localStorage.getItem("lin-doc-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch {}
+      if (q === "light" || q === "dark") theme = q;
+      root.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="../../index.css">
+</head>
+<body>
+  <a class="skip" href="#article">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="../../">
+        <img class="brand-logo" src="../../assets/jump-quest.svg" width="30" height="30" alt="">
+        <span class="brand-word">jump-quest</span>
+        <span class="brand-ver">v0.1.0</span>
+      </a>
+      <nav class="main-nav" id="mainNav" aria-label="Primary">
+        <a href="../../">Home</a>
+        <a href="../../zh/">中文</a>
+        <a href="../../vs/godot-macroquad-raylib-samples/">vs Starters</a>
+        <a href="../../llms.txt">llms.txt</a>
+      </nav>
+      <div class="header-actions">
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle color theme">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0"/></svg>
+        </button>
+        <a class="icon-btn" href="https://github.com/lin-community/jump-quest" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
+        </a>
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="mainNav">
+          <svg class="icon icon-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <svg class="icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="article" class="subpage-main">
+    <div class="container">
+      <article class="subpage-article">
+        <nav class="subpage-crumb" aria-label="Breadcrumb">
+          <a href="../../">jump-quest</a>
+          <span>/</span>
+          <span>Guides</span>
+          <span>/</span>
+          <span>2D Platformer Physics</span>
+        </nav>
+
+        <h1>Fixed-Timestep 2D Platformer Physics &amp; Deterministic Tests in Pure Lin</h1>
+        <p class="subpage-lead">
+          A source-grounded walkthrough of how <code>jump-quest</code> implements crisp 60 Hz platformer movement, coyote time, jump buffering, axis-separated tilemap collision, and bit-exact replay testing across Native and <code>wasm32-none</code>.
+        </p>
+
+        <h2>1. Fixed-Timestep Constants (<code>src/core/config.lin</code>)</h2>
+        <p>
+          Never pass variable wall-clock frame deltas into platformer physics if you want deterministic replays. <code>jump-quest</code> hard-locks every simulation step to <code>FIXED_DT_SEC = 1.0 / 60.0</code> and stores all feel timers as integer frame counters rather than floating-point accumulators:
+        </p>
+        <div class="code-win">
+          <div class="code-head">
+            <div class="code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span>src/core/config.lin</span>
+            <button class="code-copy" type="button" data-copy-target="gCode1" data-copy-label>Copy</button>
+          </div>
+          <pre class="code-pre"><code id="gCode1">pub const FIXED_FPS: I64 = 60
+pub const FIXED_DT_SEC: F64 = 1.0 / 60.0
+pub const TILE_SIZE: I64 = 24
+pub const PLAYER_W: F64 = 14.0
+pub const PLAYER_H: F64 = 20.0
+
+pub const MOVE_SPEED: F64 = 148.0
+pub const GROUND_ACCEL: F64 = 1150.0
+pub const AIR_ACCEL: F64 = 820.0
+pub const GROUND_FRICTION: F64 = 1050.0
+pub const AIR_DRAG: F64 = 140.0
+
+pub const GRAVITY: F64 = 780.0
+pub const MAX_FALL_SPEED: F64 = 380.0
+pub const JUMP_VELOCITY: F64 = -298.0
+pub const JUMP_CUT_MULT: F64 = 0.48
+
+pub const COYOTE_FRAMES: I64 = 6        // 100.0 ms at 60 Hz
+pub const JUMP_BUFFER_FRAMES: I64 = 7   // 116.7 ms at 60 Hz
+pub const DROP_THROUGH_FRAMES: I64 = 10 // 166.7 ms for S + Space</code></pre>
+        </div>
+
+        <h2>2. Coyote Time, Jump Buffering &amp; Variable Jump Height (<code>src/core/sim.lin</code>)</h2>
+        <p>
+          Platformers feel unforgiving when jump presses only succeed on the exact frame <code>onGround == true</code>. In <code>StepSimulation</code>, two integer countdown timers work together:
+        </p>
+        <ul>
+          <li><strong>Coyote timer (<code>coyoteTimer</code>):</strong> Reset to <code>COYOTE_FRAMES</code> (6) whenever <code>onGround</code> is true; decremented by 1 each airborne frame. Walking off a ledge leaves a 100 ms window where jumping still launches normally.</li>
+          <li><strong>Jump buffer (<code>jumpBufferTimer</code>):</strong> Set to <code>JUMP_BUFFER_FRAMES</code> (7) on a rising edge <code>jumpPressed</code> (unless <code>downHeld &amp;&amp; onGround</code> triggers a 10-frame one-way platform drop-through).</li>
+          <li><strong>Launch condition:</strong> Whenever <code>jumpBufferTimer &gt; 0 &amp;&amp; coyoteTimer &gt; 0</code>, the runner launches at <code>JUMP_VELOCITY</code> (<code>-298.0 px/s</code>), zeroes both timers, applies squash/stretch (<code>squashX = 0.78</code>, <code>squashY = 1.24</code>), and pushes jump SFX event <code>1</code>.</li>
+          <li><strong>Variable jump height:</strong> Releasing jump while ascending faster than <code>-60.0 px/s</code> multiplies <code>vy</code> by <code>JUMP_CUT_MULT</code> (<code>0.48</code>) for crisp short hops.</li>
+        </ul>
+        <div class="code-win">
+          <div class="code-head">
+            <div class="code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span>src/core/sim.lin (coyote + buffer + cut)</span>
+            <button class="code-copy" type="button" data-copy-target="gCode2" data-copy-label>Copy</button>
+          </div>
+          <pre class="code-pre"><code id="gCode2">if st.player.onGround {
+	st.player.coyoteTimer = COYOTE_FRAMES
+} else if st.player.coyoteTimer &gt; 0 {
+	st.player.coyoteTimer -= 1
+}
+
+if jumpPressed {
+	if downHeld &amp;&amp; st.player.onGround {
+		st.player.dropThroughTimer = DROP_THROUGH_FRAMES
+		st.player.onGround = false
+		st.player.y += 2.0
+	} else {
+		st.player.jumpBufferTimer = JUMP_BUFFER_FRAMES
+	}
+} else if st.player.jumpBufferTimer &gt; 0 {
+	st.player.jumpBufferTimer -= 1
+}
+
+if st.player.jumpBufferTimer &gt; 0 &amp;&amp; st.player.coyoteTimer &gt; 0 {
+	st.player.vy = JUMP_VELOCITY
+	st.player.onGround = false
+	st.player.coyoteTimer = 0
+	st.player.jumpBufferTimer = 0
+	sfxEvents.Push(1)
+}
+if jumpReleased &amp;&amp; st.player.vy &lt; -60.0 {
+	st.player.vy = st.player.vy * JUMP_CUT_MULT
+}</code></pre>
+        </div>
+
+        <h2>3. Axis-Separated Tilemap AABB &amp; One-Way Bridges</h2>
+        <p>
+          Rather than resolving X and Y simultaneously (which causes corner snagging), <code>StepSimulation</code> advances horizontal position first, clamps to world or locked boss-arena bounds (<code>BOSS_ARENA_MIN_X = 2088.0</code>), and queries <code>IsSolidTile(lvl, tx, ty)</code> across the vertical span <code>[y + 1, y + h - 1]</code>.
+        </p>
+        <p>
+          Next, vertical integration saves <code>prevBottom = st.player.y + st.player.h</code> before applying <code>vy * dt</code>. On downward movement (<code>vy &gt;= 0.0</code>), a tile counts as ground if either:
+        </p>
+        <ol>
+          <li><code>IsSolidTile(lvl, tx, ty)</code> is true, or</li>
+          <li><code>dropThroughTimer == 0 &amp;&amp; IsOneWayTile(lvl, tx, ty) &amp;&amp; prevBottom &lt;= platTop + 3.0</code>.</li>
+        </ol>
+        <p>
+          Checking <code>prevBottom &lt;= platTop + 3.0</code> ensures the runner can jump smoothly <em>upward</em> through wooden planks and cyan energy bridges from below, land cleanly on top, and drop back down with <code>S + Space</code>.
+        </p>
+
+        <h2>4. Quantized FNV-1a State Hashing &amp; Headless Regression Tests</h2>
+        <p>
+          To guarantee that refactors or target switches never drift physics by even a fraction of a pixel, <code>ComputeStateHash</code> in <code>src/core/state.lin</code> quantizes floating-point positions and velocities (<code>Quantize(v, 1024.0)</code> for the player and <code>256.0</code> for enemies/projectiles/boss) and folds frame index, PRNG state, timers, gems, pickups, and boss HP into a 64-bit FNV-1a hash.
+        </p>
+        <p>
+          <code>src/core_test.lin</code> verifies all physics invariants headlessly with 6 unit tests (including <code>TestCoyoteTimeJumpBufferAndVariableHeight</code>, <code>TestOneWayPlatformPassThroughAndLand</code>, <code>TestDeterminism600FramesBitExact</code>, and <code>TestMalformedAndTruncatedReplayRejected</code>), while <code>cmd/headless</code> and <code>tests/wasm_smoke.mjs</code> confirm that Native and <code>wasm32-none</code> produce the identical 600-frame hash <code>0x1d80df1c12203748</code> and byte-identical golden PNGs.
+        </p>
+
+        <div class="code-win">
+          <div class="code-head">
+            <div class="code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span>Run the full verification pipeline locally</span>
+            <button class="code-copy" type="button" data-copy-target="gCode3" data-copy-label>Copy</button>
+          </div>
+          <pre class="code-pre"><code id="gCode3">lin test --no-cache -v .
+lin test --no-cache --race -v .
+lin run cmd/headless -- --verify-golden
+lin build src/client --target wasm32-none -o web/site/build/engine.wasm
+node tests/wasm_smoke.mjs</code></pre>
+        </div>
+
+        <div class="callout">
+          <strong>Try the Interactive Parameters:</strong> Go back to the <a href="../../#explorer" style="color:var(--brand);font-weight:700;">2D Platformer Physics &amp; Coyote/Buffer Feel Explorer</a> on the home page to adjust gravity, jump velocity, coyote frames, and fixed-step Hz interactively.
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand" href="../../" style="margin-bottom:10px;">
+            <img class="brand-logo" src="../../assets/jump-quest.svg" width="26" height="26" alt="">
+            <span class="brand-word">jump-quest</span>
+            <span class="brand-ver">v0.1.0</span>
+          </a>
+          <p>Original Apache-2.0 2D side-scrolling platformer showcase for the Lin Programming Language.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="../../">Home</a></li>
+            <li><a href="../../zh/">简体中文</a></li>
+            <li><a href="../../vs/godot-macroquad-raylib-samples/">vs Godot / Macroquad / Raylib</a></li>
+            <li><a href="../../llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Lin Forest Ecosystem</h4>
+          <ul>
+            <li><a href="https://lin-community.github.io/grove/" target="_blank" rel="noopener noreferrer">Grove (Web Framework)</a></li>
+            <li><a href="https://lin-community.github.io/arbor/" target="_blank" rel="noopener noreferrer">Arbor (ORM &amp; SQL)</a></li>
+            <li><a href="https://lin-community.github.io/acorn/" target="_blank" rel="noopener noreferrer">Acorn (CLI &amp; Config)</a></li>
+            <li><a href="https://github.com/linlang-dev/lin" target="_blank" rel="noopener noreferrer">linlang-dev/lin</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Repository</h4>
+          <ul>
+            <li><a href="https://github.com/lin-community/jump-quest" target="_blank" rel="noopener noreferrer">GitHub Source</a></li>
+            <li><a href="https://github.com/lin-community/awesome-lin" target="_blank" rel="noopener noreferrer">awesome-lin</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Apache-2.0 &middot; Lin Programming Language (&ge;0.22.0)</span>
+        <span>Zero external CDNs</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../../index.js" defer></script>
+</body>
+</html>

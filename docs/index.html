@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>jump-quest 0.1.0 · Pure-Lin 2D Platformer Showcase for Lin Programming Language</title>
+  <meta name="description" content="jump-quest 0.1.0 for the Lin Programming Language (Lin Lang): pure-Lin 60 Hz 2D side-scrolling platformer uniting 11 community packages with coyote time, jump buffering, Aegis Core mini-boss, chiptune audio, LREP Ghost Replay, and bit-exact Native/wasm32-none parity.">
+  <link rel="canonical" href="https://lin-community.github.io/jump-quest/">
+  <link rel="alternate" hreflang="en" href="https://lin-community.github.io/jump-quest/">
+  <link rel="alternate" hreflang="zh-CN" href="https://lin-community.github.io/jump-quest/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://lin-community.github.io/jump-quest/">
+  <link rel="alternate" type="text/plain" title="LLMs.txt" href="llms.txt">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="jump-quest · Lin Programming Language">
+  <meta property="og:title" content="jump-quest 0.1.0 · Pure-Lin 2D Platformer Showcase for Lin Lang">
+  <meta property="og:description" content="60 Hz deterministic platformer uniting 11 pure-Lin packages: coyote time, jump buffering, 640x360 pixel art in 1.0 ms, 44.1 kHz chiptune audio, LREP Ghost Replay, and bit-identical Native/WASM state hashes.">
+  <meta property="og:url" content="https://lin-community.github.io/jump-quest/">
+  <meta property="og:image" content="https://lin-community.github.io/jump-quest/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="jump-quest 0.1.0 · Pure-Lin 2D Platformer for Lin Programming Language">
+  <meta name="twitter:description" content="1.0 ms 640x360 render (2.60x speedup), 60 Hz deterministic coyote/buffer physics, 11 pure-Lin packages, and bit-exact Native vs wasm32-none parity (0x1d80df1c12203748).">
+  <meta name="twitter:image" content="https://lin-community.github.io/jump-quest/assets/og-card.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "jump-quest",
+    "alternateName": "JumpQuest for Lin Programming Language",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "Linux, macOS, Windows, WebAssembly",
+    "programmingLanguage": "Lin",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "softwareVersion": "0.1.0",
+    "codeRepository": "https://github.com/lin-community/jump-quest",
+    "url": "https://lin-community.github.io/jump-quest/",
+    "description": "Original 2D side-scrolling platformer showcase for the Lin Programming Language with power-up blaster, mini-boss arena, chiptune audio, and deterministic Ghost Replay."
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="assets/jump-quest.svg">
+  <link rel="preload" href="assets/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const q = new URLSearchParams(location.search).get("theme");
+      let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      try {
+        const saved = localStorage.getItem("lin-doc-theme");
+        if (saved === "light" || saved === "dark") theme = saved;
+      } catch {}
+      if (q === "light" || q === "dark") theme = q;
+      root.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <a class="skip" href="#explorer">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">
+        <img class="brand-logo" src="assets/jump-quest.svg" width="30" height="30" alt="">
+        <span class="brand-word">jump-quest</span>
+        <span class="brand-ver">v0.1.0</span>
+      </a>
+      <nav class="main-nav" id="mainNav" aria-label="Primary">
+        <a href="#explorer">Physics Feel</a>
+        <a href="#architecture">11-Pkg Stack</a>
+        <a href="#benchmarks">Determinism</a>
+        <a href="#controls">Controls</a>
+        <a href="vs/godot-macroquad-raylib-samples/">vs Starters</a>
+        <a href="guides/2d-platformer-physics/">Physics Guide</a>
+        <a href="llms.txt">llms.txt</a>
+      </nav>
+      <div class="header-actions">
+        <a class="lang-btn" href="zh/" aria-label="Switch to Chinese">中文</a>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle color theme">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0"/></svg>
+        </button>
+        <a class="icon-btn" href="https://github.com/lin-community/jump-quest" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
+        </a>
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="mainNav">
+          <svg class="icon icon-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <svg class="icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="container hero-grid">
+        <div>
+          <div class="badge-row">
+            <span class="pill pill-accent"><span class="pulse-dot" aria-hidden="true"></span>v0.1.0 &middot; Standalone Showcase &middot; Pure-Lin Core</span>
+            <span class="pill">Lin &ge; 0.22.0 &middot; Apache-2.0</span>
+          </div>
+          <h1 id="heroTitle">Pure-Lin 60 Hz 2D Platformer with Deterministic Ghost Replay.</h1>
+          <p class="hero-lead">
+            <strong>JumpQuest</strong> is an original, zero-copyright-risk 2D side-scrolling platformer for the Lin Programming Language uniting <strong>11 pure-Lin packages</strong> — featuring coyote time, jump buffering, variable jump height, one-way bridges, the <strong>Aegis Core Sentinel</strong> mini-boss, procedural 8-bit chiptune audio, and bit-identical Native vs <code>wasm32-none</code> replays.
+          </p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#explorer">Explore Physics Feel</a>
+            <a class="btn secondary" href="guides/2d-platformer-physics/">Read Physics Guide</a>
+            <button class="cmd-chip" type="button" data-copy="lin run cmd/headless -- --verify-golden" aria-label="Copy headless verify command">
+              <span>$ lin run cmd/headless -- --verify-golden</span>
+              <span class="copied-tag" data-copy-label>Copy</span>
+            </button>
+          </div>
+          <div class="kpi-strip" aria-label="Verified jump-quest metrics">
+            <div class="kpi-card">
+              <div class="kpi-val">1.0 ms</div>
+              <div class="kpi-lbl">640&times;360 Render (2.60x)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val">60 Hz</div>
+              <div class="kpi-lbl">Fixed-Step Lockstep Sim</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val">11 Pkgs</div>
+              <div class="kpi-lbl">Zero FFI in <code>src/core/</code></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-val">600 f</div>
+              <div class="kpi-lbl">Native = WASM Hash</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-win">
+          <div class="code-head">
+            <div class="code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span>verify.sh &middot; jump-quest 0.1.0</span>
+            <button class="code-copy" type="button" data-copy-target="heroCode" data-copy-label>Copy</button>
+          </div>
+          <pre class="code-pre"><code id="heroCode"># 1. Pure root library checks, unit tests &amp; race detector
+lin fetch .
+lin fmt --check .
+lin check --deny-warnings .
+lin test --no-cache -v .
+lin test --no-cache --race -v .
+
+# 2. Headless 600-frame demo replay + 5 golden PNGs
+lin run cmd/headless -- --verify-golden
+# HEADLESS frame=600 score=800 gems=4 stateHash=0x1d80df1c12203748
+
+# 3. Browser wasm32-none build + Native/WASM bit-for-bit parity
+lin build src/client --target wasm32-none -o web/site/build/engine.wasm
+node tests/wasm_smoke.mjs
+
+# 4. Isolated zero-SDL native desktop runner (window@0.1.0)
+cd cmd/desktop &amp;&amp; lin fetch . &amp;&amp; lin test --no-cache -v .</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="explorer" class="section" aria-labelledby="expTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">Interactive Showcase Proof Block</div>
+          <h2 id="expTitle">2D Platformer Physics &amp; Coyote/Buffer Feel Explorer</h2>
+          <p>Tune the real fixed-step physics constants from <code>src/core/config.lin</code> and watch the exact discrete Euler loop from <code>src/core/sim.lin</code> compute full-jump apex height, short-hop cut (<code>JUMP_CUT_MULT = 0.48</code>), airtime, coyote runoff forgiveness, and landing jump-buffer tolerance.</p>
+        </div>
+
+        <div class="builder-grid" id="physicsExplorer">
+          <div class="panel">
+            <h3>1. Presets &amp; <code>src/core/config.lin</code> Constants</h3>
+            <div class="preset-row" role="group" aria-label="Physics presets">
+              <button class="preset-btn active" type="button" data-preset="citadel">Sky Citadel Default</button>
+              <button class="preset-btn" type="button" data-preset="tight">Tight Precision</button>
+              <button class="preset-btn" type="button" data-preset="floaty">Low-G Spire</button>
+              <button class="preset-btn" type="button" data-preset="highhz">120 Hz Lockstep</button>
+            </div>
+
+            <div class="slider-list">
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyGravity">GRAVITY</label>
+                  <span class="slider-val" id="valGravity">780 px/s&sup2;</span>
+                </div>
+                <input id="phyGravity" type="range" min="400" max="1400" step="10" value="780">
+                <div class="slider-hint">Default: <code>780.0</code> px/s&sup2; (clamped at <code>MAX_FALL_SPEED = 380.0</code>)</div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyJumpVy">JUMP_VELOCITY (magnitude)</label>
+                  <span class="slider-val" id="valJumpVy">-298 px/s</span>
+                </div>
+                <input id="phyJumpVy" type="range" min="180" max="420" step="2" value="298">
+                <div class="slider-hint">Default: <code>-298.0</code> px/s; short-hop scales by <code>0.48</code> on release</div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyCoyote">COYOTE_FRAMES</label>
+                  <span class="slider-val" id="valCoyote">6 f (100.0 ms)</span>
+                </div>
+                <input id="phyCoyote" type="range" min="0" max="16" step="1" value="6">
+                <div class="slider-hint">Default: <code>6</code> frames off-ledge jump grace at <code>MOVE_SPEED = 148.0</code></div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyBuffer">JUMP_BUFFER_FRAMES</label>
+                  <span class="slider-val" id="valBuffer">7 f (116.7 ms)</span>
+                </div>
+                <input id="phyBuffer" type="range" min="0" max="16" step="1" value="7">
+                <div class="slider-hint">Default: <code>7</code> frames pre-landing input queue for instant auto-jump</div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="phyFps">FIXED_FPS (fixed-step dt)</label>
+                  <span class="slider-val" id="valFps">60 Hz (16.67 ms)</span>
+                </div>
+                <input id="phyFps" type="range" min="30" max="120" step="30" value="60">
+                <div class="slider-hint">Default: <code>60</code> Hz (<code>FIXED_DT_SEC = 1.0 / 60.0</code>)</div>
+              </div>
+            </div>
+
+            <div class="posture-badges" id="phyBadges" aria-live="polite"></div>
+          </div>
+
+          <div class="explorer-right">
+            <div class="stage-card">
+              <div class="code-head">
+                <div class="code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                <span>Trajectory Preview &middot; 24 px Tile Grid (MOVE_SPEED = 148 px/s)</span>
+              </div>
+              <svg id="phySvg" class="stage-svg" viewBox="0 0 560 220" role="img" aria-label="2D jump arc and coyote/buffer preview"></svg>
+              <div class="stage-legend">
+                <span class="leg-item"><span class="leg-swatch" style="background:#22d3ee"></span>Full Jump</span>
+                <span class="leg-item"><span class="leg-swatch" style="background:#94a3b8"></span>Short Hop (0.48&times;)</span>
+                <span class="leg-item"><span class="leg-swatch" style="background:#fbbf24"></span>Coyote Ledge Grace</span>
+                <span class="leg-item"><span class="leg-swatch" style="background:#34d399"></span>Jump Buffer Window</span>
+              </div>
+            </div>
+
+            <div class="readout-grid" aria-live="polite">
+              <div class="readout-card">
+                <div class="readout-lbl">Apex Height</div>
+                <div class="readout-val" id="outApex">56.9 px</div>
+                <div class="readout-sub" id="outApexSub">2.37 tiles (24px)</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">Total Airtime</div>
+                <div class="readout-val" id="outAirtime">764 ms</div>
+                <div class="readout-sub" id="outAirtimeSub">46 frames @ 60 Hz</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">Horizontal Reach</div>
+                <div class="readout-val" id="outReach">113.1 px</div>
+                <div class="readout-sub" id="outReachSub">4.71 tiles (24px)</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">Coyote Window</div>
+                <div class="readout-val" id="outCoyote">100.0 ms</div>
+                <div class="readout-sub" id="outCoyoteSub">+14.8 px off-ledge</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">Landing Buffer</div>
+                <div class="readout-val" id="outBuffer">116.7 ms</div>
+                <div class="readout-sub" id="outBufferSub">pre-land window</div>
+              </div>
+              <div class="readout-card">
+                <div class="readout-lbl">Short-Hop Apex</div>
+                <div class="readout-val" id="outShort">25.0 px</div>
+                <div class="readout-sub" id="outShortSub">of full (cut 0.48)</div>
+              </div>
+            </div>
+
+            <div class="code-win">
+              <div class="code-head">
+                <div class="code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                <span>src/core/config.lin &amp; verify command</span>
+                <button class="code-copy" type="button" data-copy-target="phyCodeOut" data-copy-label>Copy</button>
+              </div>
+              <pre class="code-pre"><code id="phyCodeOut"></code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gameplay" class="section alt" aria-labelledby="gpTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">Gameplay &amp; Engineering Highlights</div>
+          <h2 id="gpTitle">Built to Exercise the Full Pure-Lin Game Stack</h2>
+          <p>Every subsystem in <code>src/core/</code> avoids <code>std.ffi</code>, <code>core.ffi</code>, <code>@Extern</code>, <code>@Link</code>, <code>unsafe</code>, OS clocks, and filesystem IO — making the exact same engine runnable in headless CI, native desktop windows, and WebAssembly.</p>
+        </div>
+
+        <div class="card-grid">
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M4 18h5l4-10 4 6h3"/><circle cx="13" cy="6" r="2"/></svg>
+            </div>
+            <h3>Tuned 60 Hz Platformer Feel</h3>
+            <p>Axis-separated AABB vs tilemap resolution (<code>14&times;20</code> player on <code>24 px</code> grid), 6-frame coyote time, 7-frame jump buffer, variable jump cut (<code>0.48&times;</code>), and 10-frame one-way bridge drop-through (<code>S + Space</code>).</p>
+            <div class="card-meta">src/core/sim.lin &middot; src/core/config.lin</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>
+            </div>
+            <h3>Aegis Core Sentinel Mini-Boss</h3>
+            <p>Traverse the <code>120&times;18</code> Sky Citadel, collect 33 Sun Gems and the Prism Blaster, then enter the eastern arena (<code>x &ge; 2090</code>) to duel a 12-HP hovering boss with telegraphed 3-way plasma spreads and a victory beacon.</p>
+            <div class="card-meta">src/core/sim_entities.lin &middot; assets/level_citadel.json</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8"/><path d="M12 8v4l3 2"/><path d="M16 4h4v4"/></svg>
+            </div>
+            <h3>LREP v1 Ghost Replay Overlay</h3>
+            <p>Records and replays 600-frame binary <code>"LREP"</code> streams with CRC verification via <code>lin-community/replay</code>, rendering a live 12-pose translucent cyan Ghost silhouette running alongside the active player.</p>
+            <div class="card-meta">src/core/engine.lin &middot; tests/replays/demo_600.lrep</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+            </div>
+            <h3>640&times;360 Procedural Pixel Art</h3>
+            <p>Twilight parallax sky, clouds, aqueduct arches, mossy stone, copper blocks, energy bridges, and squash/stretch sprites drawn via <code>draw2d</code> — plus a cached <code>640&times;40</code> <code>MidnightDark</code> HUD bar via <code>gui</code> &amp; embedded <code>hud_pixel.ttf</code>.</p>
+            <div class="card-meta">src/core/renderer.lin &middot; src/core/hud_gui.lin</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </div>
+            <h3>44.1 kHz Procedural Chiptune</h3>
+            <p>Synthesizes 8-bit square/triangle/noise SFX (jump, land, gem, powerup, blaster, hit, boss hit, victory) and a looping arpeggio BGM using <code>audio</code> + <code>audio-mixer</code> at <code>735</code> stereo frames/tick with soft clipping.</p>
+            <div class="card-meta">src/core/audio_synth.lin &middot; 24 max voices</div>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>
+            </div>
+            <h3>Multi-Target Host Separation</h3>
+            <p>Pure core library + <code>cmd/headless</code> golden PNG verifier + isolated <code>cmd/desktop</code> (<code>window@0.1.0</code>, zero SDL) + <code>src/client/main.lin</code> thin linear-memory export bridge for <code>wasm32-none</code> browsers.</p>
+            <div class="card-meta">cmd/headless &middot; cmd/desktop &middot; src/client</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section" aria-labelledby="archTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">Pure-Lin Package Matrix</div>
+          <h2 id="archTitle">11 Pure-Lin Root Packages + Isolated Desktop Host</h2>
+          <p>Exact dependencies declared in <code>lin.toml</code> and <code>cmd/desktop/lin.toml</code>. All offline assets (<code>assets/level_citadel.json</code> and Apache-2.0 <code>assets/hud_pixel.ttf</code>) are embedded locally with zero network downloads.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Package</th>
+                <th>Version Constraint</th>
+                <th>Role in <code>jump-quest</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>lin-community/tilemap</code></td><td><code>&gt;=0.1.2</code></td><td>Embedded <code>120&times;18</code> orthogonal Tiled JSON (<code>solid</code>, <code>oneway</code>, <code>decor</code>, <code>objects</code>) &amp; viewport culling</td></tr>
+              <tr><td><code>lin-community/anim</code></td><td><code>&gt;=0.1.2</code></td><td>Squash/stretch easing (<code>ApplyEasing(.CubicOut, 0.25)</code>) &amp; <code>BackOut</code>/<code>CubicOut</code> animation tweens</td></tr>
+              <tr><td><code>lin-community/draw2d</code></td><td><code>&gt;=0.2.2</code></td><td><code>640&times;360</code> <code>RGBA8888</code> pixel-art renderer, cached sky backdrop (<code>BlitRgbaBuffer</code>), parallax &amp; ghost overlay</td></tr>
+              <tr><td><code>lin-community/gui</code></td><td><code>&gt;=0.2.1</code></td><td>Cached <code>640&times;40</code> <code>MidnightDark</code> top HUD bar (<code>gui.SoftwareSurface</code>) composited onto the viewport</td></tr>
+              <tr><td><code>lin-community/font</code></td><td><code>&gt;=0.1.6</code></td><td>Embedded Apache-2.0 5&times;7 pixel-block TrueType font (<code>hud_pixel.ttf</code>) via <code>RasterWorkspace</code></td></tr>
+              <tr><td><code>lin-community/text</code></td><td><code>&gt;=0.1.2</code></td><td><code>GlyphAtlas</code> &amp; <code>LayoutText</code> HUD badge rasterization on threaded targets (24-entry LRU quad cache)</td></tr>
+              <tr><td><code>lin-community/audio</code></td><td><code>&gt;=0.1.8</code></td><td>Procedural 8-bit SFX &amp; looping chiptune BGM <code>AudioBuffer</code> synthesis</td></tr>
+              <tr><td><code>lin-community/audio-mixer</code></td><td><code>&gt;=0.1.3</code></td><td><code>44,100 Hz</code> stereo real-time mixer (<code>735</code> frames/tick, 24 max voices, soft clip enabled)</td></tr>
+              <tr><td><code>lin-community/input</code></td><td><code>&gt;=0.1.2</code></td><td>Deterministic keyboard action-state machine shared by live input and Ghost Replay</td></tr>
+              <tr><td><code>lin-community/replay</code></td><td><code>&gt;=0.1.2</code></td><td><code>"LREP"</code> v1 600-frame binary recording, CRC verification &amp; Ghost Replay shadow runner</td></tr>
+              <tr><td><code>lin-community/image</code></td><td><code>&gt;=0.2.3</code></td><td>Headless golden PNG encoding &amp; pixel-tolerance verification in <code>cmd/headless</code></td></tr>
+              <tr><td><code>lin-community/window</code></td><td><code>&gt;=0.1.0</code></td><td>Isolated in <code>cmd/desktop/lin.toml</code> only (zero SDL; includes <code>Window.OpenMock</code> tests)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warn">
+          <strong>Honest Platform &amp; Showcase Boundaries:</strong> <code>jump-quest</code> is a standalone showcase and is <strong>not</strong> registered in <code>linlang-dev/packages</code>. On <code>wasm32-none</code>, <code>text@0.1.2</code> <code>GlyphAtlas</code> requires <code>Channel[Bool]</code> (unavailable without threads), so <code>src/core/hud_text_wasm.lin</code> falls back cleanly to <code>font.RasterizeGlyphInto</code>. <code>src/client/main.lin</code> uses <code>@file:Unsafe</code> strictly for the thin single-threaded linear-memory WASM export bridge.
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks" class="section alt" aria-labelledby="benchTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">Determinism &amp; Historical Benchmarks</div>
+          <h2 id="benchTitle">Bit-Exact Native/WASM Parity &amp; 1.0 ms Frame Render</h2>
+          <p>Verified 600-frame FNV-1a state hash across Native and <code>wasm32-none</code> is identically <code>0x1d80df1c12203748</code> (<code>score = 800</code>, <code>gemsCollected = 4 / 33</code>, <code>hasBlaster = true</code>), and all 5 golden PNGs (<code>frame_0000</code>, <code>frame_0150</code>, <code>frame_0300</code>, <code>frame_0599</code>, <code>frame_boss</code>) match byte-for-byte.</p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Benchmark</th>
+                <th class="num">Before (Median / B/op / allocs)</th>
+                <th class="num">After (Median / &plusmn; / Mean)</th>
+                <th class="num">After B/op / allocs</th>
+                <th class="num">Speedup</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>BenchStep600Frames</code></td>
+                <td class="num">18.2 ms / 22.5 KB / 96</td>
+                <td class="num">18.3 ms / 0.4% / 18.3 ms</td>
+                <td class="num">22.5 KB / 96</td>
+                <td class="num">0.99x</td>
+              </tr>
+              <tr>
+                <td><code>BenchRenderFrame640x360</code></td>
+                <td class="num">2.6 ms / 70.3 KB / 171</td>
+                <td class="num"><strong>1.0 ms</strong> / 0.1% / 1.0 ms</td>
+                <td class="num"><strong>338 B / 13</strong></td>
+                <td class="num delta-good">2.60x</td>
+              </tr>
+              <tr>
+                <td><code>BenchReplayVerify600Frames</code></td>
+                <td class="num">629.4 us / 48.2 KB / 640</td>
+                <td class="num">628.5 us / 0.2% / 628.7 us</td>
+                <td class="num">48.2 KB / 640</td>
+                <td class="num">1.00x</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <strong>Measurement Note:</strong> Historical baseline recorded via idle single-queue serial runs (<code>lin bench . --samples 5 --time 200ms</code>) on <code>Lin 0.21.3</code> (<code>aarch64-macos</code>). Render-path wins came from caching the static sky gradient (<code>WorldRenderer.skyBackdrop</code>, single <code>BlitRgbaBuffer</code>), caching the static <code>640&times;40</code> HUD backing bar (<code>barReady</code>, removing <code>25,600</code> <code>GetPixelU32</code> calls/frame), persistent <code>fonts: List[font.Font]</code> + 24-entry LRU quad cache in <code>HudTextRenderer</code>, and hoisting <code>&gt;64B</code> struct fields outside tight tile/entity loops.
+        </div>
+      </div>
+    </section>
+
+    <section id="controls" class="section" aria-labelledby="ctrlTitle">
+      <div class="container">
+        <div class="sec-head">
+          <div class="eyebrow">Input Bindings &amp; Deep Dives</div>
+          <h2 id="ctrlTitle">Controls &amp; Technical Documentation</h2>
+          <p>Action bindings registered in <code>MakeInputMap()</code> (<code>src/core/engine.lin</code>) and shared identically across desktop, browser WASM, and <code>"LREP"</code> replay files.</p>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:28px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Keys</th>
+                <th>Action</th>
+                <th>Replay Key Code</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><kbd>A</kbd> / <kbd>D</kbd> or <kbd>Left</kbd> / <kbd>Right</kbd></td><td>Run left / right (<code>148 px/s</code> max speed)</td><td><code>65</code> / <code>68</code></td></tr>
+              <tr><td><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>Up</kbd></td><td>Jump (variable height, 6-frame coyote, 7-frame buffer)</td><td><code>32</code></td></tr>
+              <tr><td><kbd>S</kbd> / <kbd>Down</kbd> + <kbd>Space</kbd></td><td>Drop through one-way wooden or energy bridge (10 frames)</td><td><code>83</code> + <code>32</code></td></tr>
+              <tr><td><kbd>J</kbd> / <kbd>Z</kbd> / <kbd>X</kbd> / <kbd>F</kbd></td><td>Fire Prism Blaster (9-frame cooldown after pickup)</td><td><code>74</code></td></tr>
+              <tr><td><kbd>G</kbd></td><td>Toggle Ghost Replay translucent shadow trail</td><td><code>71</code></td></tr>
+              <tr><td><kbd>M</kbd></td><td>Toggle procedural chiptune audio mute</td><td><code>77</code></td></tr>
+              <tr><td><kbd>P</kbd></td><td>Pause / Resume fixed-step simulation</td><td><code>80</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="link-cards">
+          <a class="link-card" href="vs/godot-macroquad-raylib-samples/">
+            <div>
+              <div class="eyebrow">Comparison</div>
+              <h3>jump-quest vs Godot, Macroquad &amp; Raylib 2D Starters</h3>
+              <p>An honest architectural comparison of pure-Lin deterministic CPU software rendering and LREP Ghost Replays against Godot 4, Rust Macroquad, and C Raylib platformer starters.</p>
+            </div>
+            <span class="link-card-cta">Read Comparison &rarr;</span>
+          </a>
+
+          <a class="link-card" href="guides/2d-platformer-physics/">
+            <div>
+              <div class="eyebrow">Hands-On Technical Guide</div>
+              <h3>Fixed-Timestep 2D Platformer Physics in Pure Lin</h3>
+              <p>Walk through <code>src/core/sim.lin</code>, axis-separated tilemap AABB collision, coyote time, jump buffering, one-way bridges, and bit-exact 600-frame headless tests.</p>
+            </div>
+            <span class="link-card-cta">Read Physics Guide &rarr;</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <a class="brand" href="#top" style="margin-bottom:10px;">
+            <img class="brand-logo" src="assets/jump-quest.svg" width="26" height="26" alt="">
+            <span class="brand-word">jump-quest</span>
+            <span class="brand-ver">v0.1.0</span>
+          </a>
+          <p>Original Apache-2.0 2D side-scrolling platformer showcase for the Lin Programming Language. Standalone showcase (not registered in <code>linlang-dev/packages</code>).</p>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="#explorer">Physics Feel Explorer</a></li>
+            <li><a href="guides/2d-platformer-physics/">2D Platformer Physics Guide</a></li>
+            <li><a href="vs/godot-macroquad-raylib-samples/">vs Godot / Macroquad / Raylib</a></li>
+            <li><a href="llms.txt">llms.txt</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Lin Forest Ecosystem</h4>
+          <ul>
+            <li><a href="https://lin-community.github.io/grove/" target="_blank" rel="noopener noreferrer">Grove (Web Framework)</a></li>
+            <li><a href="https://lin-community.github.io/arbor/" target="_blank" rel="noopener noreferrer">Arbor (ORM &amp; SQL)</a></li>
+            <li><a href="https://lin-community.github.io/acorn/" target="_blank" rel="noopener noreferrer">Acorn (CLI &amp; Config)</a></li>
+            <li><a href="https://github.com/linlang-dev/lin" target="_blank" rel="noopener noreferrer">linlang-dev/lin</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Repository &amp; Language</h4>
+          <ul>
+            <li><a href="https://github.com/lin-community/jump-quest" target="_blank" rel="noopener noreferrer">GitHub Source</a></li>
+            <li><a href="zh/">简体中文文档</a></li>
+            <li><a href="https://github.com/lin-community/awesome-lin" target="_blank" rel="noopener noreferrer">awesome-lin</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Apache-2.0 &middot; Built for Lin Programming Language (&ge;0.22.0)</span>
+        <span>Self-hosted Inter Variable &middot; Zero external CDNs</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="index.js" defer></script>
+</body>
+</html>
