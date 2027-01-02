@@ -1,5 +1,5 @@
-//! Single-threaded HUD text rasterizer for `wasm32-none` (no `Channel[Bool]`).
-//! WORKAROUND(lin): `text@0.1.2` `GlyphAtlas` calls `Channel[Bool].New(1)` which fails on `wasm32-none`.
+//! Single-threaded HUD text rasterizer for `wasm32-none` (no multi-threaded synchronization channels).
+//! WORKAROUND(lin): `text` `GlyphAtlas` uses threaded channel synchronization unavailable on `wasm32-none`.
 
 @file:When(!BuildTarget.HAS_THREADS)
 

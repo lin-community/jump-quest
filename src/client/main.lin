@@ -1,4 +1,5 @@
 //! WASM (`wasm32-none`) client export bridge for `jump-quest`.
+// SAFETY: `wasm32-none` linear-memory export bridge; host invokes exported entrypoints single-threaded.
 @file:Unsafe
 
 import gui
